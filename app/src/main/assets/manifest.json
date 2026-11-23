@@ -1,0 +1,103 @@
+{
+  "_comment": "平台适配器配置清单。新平台接入：先定 playMode（direct-url 薄模板 / in-page-switch 专属脚本），再复制对应示例改字段。字段说明见 docs/空壳播放器接入规范.md",
+  "version": 2,
+  "_changelog": "v2: 新增 playMode 双模式；direct-url 模式增加 selector / enterFullscreenButton / channels[].urls 多源字段",
+  "defaults": {
+    "playMode": "in-page-switch",
+    "muteOnSwitch": true,
+    "waitMs": 1200,
+    "playingCheckEnabled": true,
+    "clearBeforeLoad": true
+  },
+  "_defaults_comment": "clearBeforeLoad: 换台前先 loadUrl(about:blank) 清场，彻底停掉旧声音（借鉴 WebViewTvLive 的 resetPage）",
+  "platforms": [
+    {
+      "id": "cctv",
+      "name": "央视频",
+      "playMode": "in-page-switch",
+      "homeUrl": "https://www.yangshipin.cn/",
+      "matchHosts": ["yangshipin.cn", "cctv.com"],
+      "adapter": "adapters/cctv.js",
+      "namespace": "TVLive",
+      "icon": "https://www.yangshipin.cn/favicon.ico",
+      "needLogin": false,
+      "channels": [
+        { "id": "CCTV-1", "name": "CCTV-1", "displayName": "CCTV-1 综合" },
+        { "id": "CCTV-2", "name": "CCTV-2", "displayName": "CCTV-2 财经" },
+        { "id": "CCTV-3", "name": "CCTV-3", "displayName": "CCTV-3 综艺" },
+        { "id": "CCTV-5", "name": "CCTV-5", "displayName": "CCTV-5 体育" },
+        { "id": "CCTV-13", "name": "CCTV-13", "displayName": "CCTV-13 新闻" }
+      ],
+      "_comment_channels": "其余 CCTV-4/6/7/8/9/10/11/12/14/15/16/17 按同格式补充，id/name 与 ChannelTable 保持一致",
+      "options": { "muteOnSwitch": true, "waitMs": 1200 }
+    },
+    {
+      "id": "btime",
+      "name": "北京时间",
+      "playMode": "in-page-switch",
+      "homeUrl": "https://www.btime.com/",
+      "matchHosts": ["btime.com"],
+      "adapter": "adapters/btime.js",
+      "namespace": "BTLive",
+      "icon": "https://www.btime.com/favicon.ico",
+      "needLogin": true,
+      "_comment_login": "实测未登录时 play 接口返回 errno 401，播放区有 .play_app_login 遮罩。首次需在电视上微信扫码登录一次；脚本不得清理登录相关浮层。",
+      "channels": [
+        { "id": "北京卫视", "name": "北京卫视", "displayName": "北京卫视" },
+        { "id": "BRTV文艺", "name": "BRTV文艺", "displayName": "BRTV文艺" },
+        { "id": "BRTV纪实科教", "name": "BRTV纪实科教", "displayName": "BRTV纪实科教" },
+        { "id": "BRTV影视", "name": "BRTV影视", "displayName": "BRTV影视" },
+        { "id": "BRTV财经", "name": "BRTV财经", "displayName": "BRTV财经" },
+        { "id": "BRTV i生活", "name": "BRTV i生活", "displayName": "BRTV i生活" },
+        { "id": "BRTV新闻", "name": "BRTV新闻", "displayName": "BRTV新闻" },
+        { "id": "卡酷少儿", "name": "卡酷少儿", "displayName": "卡酷少儿" }
+      ],
+      "options": { "muteOnSwitch": true, "waitMs": 1200 }
+    },
+    {
+      "id": "nmtv",
+      "name": "内蒙古广播电视台",
+      "playMode": "in-page-switch",
+      "homeUrl": "https://www.nmtv.cn/liveTv",
+      "matchHosts": ["nmtv.cn"],
+      "adapter": "adapters/nmtv.js",
+      "namespace": "NMLive",
+      "icon": "https://www.nmtv.cn/favicon.ico",
+      "needLogin": false,
+      "channels": [
+        { "id": "内蒙古卫视", "name": "内蒙古卫视", "displayName": "内蒙古卫视" },
+        { "id": "内蒙古文体娱乐", "name": "内蒙古文体娱乐", "displayName": "内蒙古文体娱乐" },
+        { "id": "内蒙古少儿", "name": "内蒙古少儿", "displayName": "内蒙古少儿" }
+      ],
+      "_comment_channels": "频道名需与页面 .tv-list .tv-dete .collapse-box .collapse-item .c-label 中的文本一致",
+      "options": { "muteOnSwitch": true, "waitMs": 1200 }
+    },
+    {
+      "id": "example-direct",
+      "name": "示例卫视（direct-url 模板）",
+      "playMode": "direct-url",
+      "homeUrl": "https://example.com/live/1",
+      "matchHosts": ["example.com"],
+      "adapter": "adapters/direct-url.template.js",
+      "namespace": "DirectLive",
+      "icon": "https://example.com/favicon.ico",
+      "needLogin": false,
+      "selector": "#live-player video",
+      "enterFullscreenButton": null,
+      "playingCheckEnabled": true,
+      "channels": [
+        {
+          "id": "示例卫视",
+          "name": "示例卫视",
+          "displayName": "示例卫视",
+          "urls": [
+            "https://example.com/live/1",
+            "https://backup.example.com/live/1"
+          ]
+        }
+      ],
+      "_comment": "direct-url 模式示例：每个频道的 urls[0] 就是直达播放页。换成真实平台时替换 homeUrl / matchHosts / selector / icon / channels[].urls。若点击播放按钮才能出 video，把 enterFullscreenButton 改成该按钮选择器。",
+      "options": { "muteOnSwitch": true, "waitMs": 1200 }
+    }
+  ]
+}

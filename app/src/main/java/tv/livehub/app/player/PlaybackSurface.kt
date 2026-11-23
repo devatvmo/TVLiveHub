@@ -19,7 +19,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -34,6 +36,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import tv.livehub.app.model.PlaybackChannel
 import tv.livehub.app.model.PlaybackType
 
 /**
@@ -57,6 +60,21 @@ fun LivePlaybackSurface(
         PlaybackType.OFFICIAL_APP ->
             UnsupportedSurface(modifier, "该官方内容需要通过官方应用播放")
     }
+}
+
+/**
+ * Config-driven entry point. Routes by the channel's playMode:
+ *  - direct-url: load the channel URL, inject the thin template with placeholders filled.
+ *  - in-page-switch: load the platform home page, inject its adapter.js then switchTo.
+ */
+@Composable
+fun LivePlaybackSurface(
+    channel: PlaybackChannel,
+    modifier: Modifier = Modifier,
+    onFirstFrame: () -> Unit,
+    onError: (String) -> Unit
+) {
+    ConfigDrivenWebViewSurface(channel, modifier, onFirstFrame, onError)
 }
 
 @Composable
@@ -122,6 +140,210 @@ private class FirstFrameBridge(
     @JavascriptInterface
     fun onFirstFrame() {
         Handler(Looper.getMainLooper()).post { callback() }
+    }
+}
+
+/** Native bridge used by the direct-url thin template (window.main.*). */
+private class MainBridge(
+    private val onPlaying: () -> Unit,
+    private val onVideoSize: (Int, Int) -> Unit,
+    private val onEnterFullscreen: () -> Unit
+) {
+    @JavascriptInterface fun notifyPlaying() {
+        Handler(Looper.getMainLooper()).post { onPlaying() }
+    }
+    @JavascriptInterface fun setVideoSize(width: Int, height: Int) {
+        Handler(Looper.getMainLooper()).post { onVideoSize(width, height) }
+    }
+    @JavascriptInterface fun schemeEnterFullscreen() {
+        Handler(Looper.getMainLooper()).post { onEnterFullscreen() }
+    }
+    @JavascriptInterface fun loadUrl(url: String) {
+        // EBC-style adapters may redirect through JS; handled by re-loading in the host.
+        Handler(Looper.getMainLooper()).post { onEnterFullscreen() }
+    }
+}
+
+private fun readAsset(context: android.content.Context, path: String): String? = try {
+    context.assets.open(path).bufferedReader().use { it.readText() }
+} catch (e: Exception) {
+    null
+}
+
+/** Fills the four placeholders in the direct-url template. */
+private fun fillDirectTemplate(
+    template: String,
+    channel: PlaybackChannel
+): String = template
+    .replace("%selector%", channel.selector ?: "video")
+    .replace("%enter_fullscreen_button%", channel.enterFullscreenButton ?: "null")
+    .replace("%playing_check_enabled%", "true")
+    .replace("%namespace%", channel.namespace)
+
+@Composable
+private fun ConfigDrivenWebViewSurface(
+    channel: PlaybackChannel,
+    modifier: Modifier,
+    onFirstFrame: () -> Unit,
+    onError: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val frameCallback by rememberUpdatedState(onFirstFrame)
+    val errorCallback by rememberUpdatedState(onError)
+    var sourceIndex by remember(channel.id) { mutableIntStateOf(0) }
+    val currentUrl = channel.allUrls.getOrNull(sourceIndex) ?: channel.officialPage
+    var loading by remember(channel.id, sourceIndex) { mutableStateOf(true) }
+    var pageError by remember(channel.id, sourceIndex) { mutableStateOf(false) }
+    val fullscreenHost = remember(channel.id) { mutableStateOf<FrameLayout?>(null) }
+    val customView = remember(channel.id) { mutableStateOf<View?>(null) }
+    val customViewCallback = remember(channel.id) { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+    val allowedHosts = remember {
+        listOf("cctv.com", "cntv.cn", "yangshipin.cn", "nmtv.cn", "btime.com", "btv.com.cn", "cztv.com", "gdtv.cn", "sztv.com.cn")
+    }
+
+    val webView = remember(channel.id) {
+        WebView(context).apply {
+            val pageWebView = this
+            isFocusable = false
+            isFocusableInTouchMode = false
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+
+            val bridge = MainBridge(
+                onPlaying = { frameCallback(); loading = false },
+                onVideoSize = { _, _ -> },
+                onEnterFullscreen = {
+                    pageWebView.evaluateJavascript(
+                        "if(document.fullscreenElement){document.exitFullscreen();}else{" +
+                            "var v=document.querySelector('video');if(v&&v.requestFullscreen)v.requestFullscreen();}",
+                        null
+                    )
+                }
+            )
+            addJavascriptInterface(bridge, "main")
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                    val host = fullscreenHost.value ?: run { callback.onCustomViewHidden(); return }
+                    customView.value?.let { old ->
+                        host.removeView(old)
+                        customViewCallback.value?.onCustomViewHidden()
+                    }
+                    pageWebView.visibility = View.INVISIBLE
+                    customView.value = view
+                    customViewCallback.value = callback
+                    host.addView(view, FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    ))
+                    view.bringToFront()
+                }
+                override fun onHideCustomView() {
+                    customView.value?.let { fullscreenHost.value?.removeView(it) }
+                    customView.value = null
+                    customViewCallback.value?.onCustomViewHidden()
+                    customViewCallback.value = null
+                    pageWebView.visibility = View.VISIBLE
+                }
+            }
+
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    if (!request.isForMainFrame) return false
+                    val uri = request.url
+                    val host = uri.host?.lowercase().orEmpty()
+                    val officialHost = allowedHosts.any { host == it || host.endsWith(".$it") }
+                    return uri.scheme != "https" || !officialHost
+                }
+                override fun onPageStarted(view: WebView, pageUrl: String?, favicon: android.graphics.Bitmap?) {
+                    loading = true
+                    pageError = false
+                }
+                override fun onPageFinished(view: WebView, pageUrl: String?) {
+                    // Host bridge must exist before any injected script calls window.main.
+                    if (channel.playMode == "direct-url") {
+                        readAsset(context, "templates/direct-url.template.js")?.let { template ->
+                            view.evaluateJavascript(fillDirectTemplate(template, channel), null)
+                        }
+                    } else {
+                        channel.adapterAsset?.let { path ->
+                            readAsset(context, path)?.let { script -> view.evaluateJavascript(script, null) }
+                        }
+                        val name = channel.name.replace("'", "\\'")
+                        view.evaluateJavascript(
+                            "try{${channel.namespace}.setMode('tv');${channel.namespace}.switchTo({name:'$name',id:'$name'},function(){});}catch(e){}",
+                            null
+                        )
+                        view.evaluateJavascript(FIRST_FRAME_PROBE, null)
+                    }
+                }
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                    if (request.isForMainFrame) {
+                        loading = false
+                        pageError = true
+                        errorCallback("官方直播页面加载失败，请检查网络后重试")
+                    }
+                }
+            }
+
+            settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36"
+            loadUrl(currentUrl)
+        }
+    }
+
+    // Reload when the selected source changes (multi-source failover hook).
+    LaunchedEffect(sourceIndex) {
+        if (sourceIndex > 0) webView.loadUrl(channel.allUrls[sourceIndex])
+    }
+
+    DisposableEffect(webView) {
+        onDispose {
+            runCatching {
+                customView.value?.let { fullscreenHost.value?.removeView(it) }
+                customViewCallback.value?.onCustomViewHidden()
+                webView.webChromeClient = null
+                webView.evaluateJavascript("document.querySelectorAll('video').forEach(v=>{v.pause();v.muted=true;});", null)
+                webView.onPause()
+                webView.stopLoading()
+                webView.loadUrl("about:blank")
+                webView.removeJavascriptInterface("main")
+                webView.removeAllViews()
+                webView.destroy()
+            }
+        }
+    }
+
+    Box(modifier = modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
+                FrameLayout(viewContext).apply {
+                    fullscreenHost.value = this
+                    addView(webView, FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    ))
+                }
+            },
+            update = { container ->
+                fullscreenHost.value = container
+                if (webView.parent !== container) {
+                    (webView.parent as? ViewGroup)?.removeView(webView)
+                    container.addView(webView, FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    ))
+                }
+            }
+        )
+        if (loading && !pageError) CircularProgressIndicator()
+        if (pageError) Text("直播页面暂不可用", color = Color.White)
     }
 }
 

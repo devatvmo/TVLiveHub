@@ -36,6 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
+import tv.livehub.app.data.ChannelConfigStore
+import tv.livehub.app.data.ManifestRepository
+import tv.livehub.app.model.PlaybackChannel
 import tv.livehub.app.model.PlaybackType
 import tv.livehub.app.player.LivePlaybackSurface
 
@@ -49,35 +52,24 @@ private class LiveRemoteController {
     fun dispatch(keyCode: Int): Boolean = onKey?.invoke(keyCode) == true
 }
 
-private data class TvChannel(
-    val id: String,
-    val name: String,
-    val group: String,
-    val province: String,
-    val officialPage: String
-)
-
-/**
- * These are official broadcaster page entry points, not verified direct media URLs.
- * Actual playback and first-frame behavior must be checked on the target TV box.
- */
-private val initialChannels = listOf(
-    TvChannel("cctv1", "CCTV-1 综合", "中央电视台", "中央台", "https://tv.cctv.com/live/cctv1/"),
-    TvChannel("cctv2", "CCTV-2 财经", "中央电视台", "中央台", "https://tv.cctv.com/live/cctv2/"),
-    TvChannel("cctv3", "CCTV-3 综艺", "中央电视台", "中央台", "https://tv.cctv.com/live/cctv3/"),
-    TvChannel("cctv13", "CCTV-13 新闻", "中央电视台", "中央台", "https://tv.cctv.com/live/cctv13/"),
-    TvChannel("zhejiang-live", "浙江广电直播", "浙江广电", "浙江", "https://www.cztv.com/liveTV"),
-    TvChannel("nmtv-live", "内蒙古广电", "内蒙古广播电视台", "内蒙古", "https://www.nmtv.cn/"),
-    TvChannel("gdtv-live", "广东广电", "广东广播电视台", "广东", "https://www.gdtv.cn/tvChannelDetail/43"),
-    TvChannel("sztv-live", "深圳广电", "深圳广播电影电视集团", "广东", "https://www.sztv.com.cn/dianshi.shtml?id=7868"),
-    TvChannel("gxtv-live", "广西广电", "广西广播电视台", "广西", "https://tv.gxtv.cn/channel/channelivePlay_5e923d82058e11e9ba67e41f13b60c62.html"),
-    TvChannel("yntv-live", "云南广电", "云南广播电视台", "云南", "https://www.yntv.cn/live.html"),
-    TvChannel("hh-tv", "红河广电", "红河州广播电视台", "云南", "https://www.hh.cn/ynhhzMini/site/tv"),
-    TvChannel("gzstv-live", "贵州广电", "贵州广播电视台", "贵州", "https://www.gzstv.com/tv/ch01")
-)
-
 class MainActivity : ComponentActivity() {
     private val remoteController = LiveRemoteController()
+
+    private lateinit var manifestRepository: ManifestRepository
+    private lateinit var configStore: ChannelConfigStore
+    private var channelsState = mutableStateOf<List<PlaybackChannel>>(emptyList())
+
+    fun reloadChannels() { channelsState.value = manifestRepository.loadChannels() }
+
+    fun addCustomChannel(channel: PlaybackChannel) {
+        configStore.upsertPlaybackChannel(channel)
+        reloadChannels()
+    }
+
+    fun deleteCustomChannel(id: String) {
+        configStore.deletePlaybackChannel(id)
+        reloadChannels()
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Intercept D-pad/back before WebView or its fullscreen custom view can consume them.
@@ -98,6 +90,9 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        manifestRepository = ManifestRepository(this)
+        configStore = ChannelConfigStore(this)
+        reloadChannels()
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.decorView.systemUiVisibility = (
@@ -119,7 +114,13 @@ class MainActivity : ComponentActivity() {
                     onSurface = Color.White
                 )
             ) {
-                TvLiveScreen(initialChannels, remoteController)
+                val activity = LocalContext.current as MainActivity
+                TvLiveScreen(
+                    channels = channelsState.value,
+                    remoteController = remoteController,
+                    onAddChannel = { activity.addCustomChannel(it) },
+                    onDeleteChannel = { activity.deleteCustomChannel(it) }
+                )
             }
         }
     }
@@ -131,10 +132,16 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun TvLiveScreen(channels: List<TvChannel>, remoteController: LiveRemoteController) {
+private fun TvLiveScreen(
+    channels: List<PlaybackChannel>,
+    remoteController: LiveRemoteController,
+    onAddChannel: (PlaybackChannel) -> Unit,
+    onDeleteChannel: (String) -> Unit
+) {
     var selectedIndex by remember { mutableIntStateOf(0) }
     var page by remember { mutableStateOf("home") }
     var drawerOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
     var infoVisible by remember { mutableStateOf(true) }
     var reloadToken by remember { mutableIntStateOf(0) }
     var firstFrame by remember(selectedIndex, reloadToken) { mutableStateOf(false) }
@@ -209,9 +216,13 @@ private fun TvLiveScreen(channels: List<TvChannel>, remoteController: LiveRemote
                     reloadToken++; firstFrame = false; playbackError = null; noContentHint = false; infoVisible = true
                     true
                 } else false
-                KeyEvent.KEYCODE_BACK -> {
-                    handleBack()
+                KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> {
+                    settingsOpen = true
                     true
+                }
+                KeyEvent.KEYCODE_BACK -> {
+                    if (settingsOpen) { settingsOpen = false; true }
+                    else { handleBack(); true }
                 }
                 else -> false
             }
@@ -230,18 +241,34 @@ private fun TvLiveScreen(channels: List<TvChannel>, remoteController: LiveRemote
     }
 
     if (page == "home") {
-        HomeScreen(
-            channels = channels,
-            selectedIndex = selectedIndex,
-            focusRequester = homeFocusRequester,
-            onOpenLive = {
-                selectedIndex = it
-                page = "live"
-                reloadToken++
-                firstFrame = false
-                playbackError = null
+        Box(Modifier.fillMaxSize()) {
+            HomeScreen(
+                channels = channels,
+                selectedIndex = selectedIndex,
+                focusRequester = homeFocusRequester,
+                onOpenLive = {
+                    selectedIndex = it
+                    page = "live"
+                    reloadToken++
+                    firstFrame = false
+                    playbackError = null
+                }
+            )
+            Text(
+                text = "菜单键 设置",
+                color = Color(0x99FFFFFF),
+                fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 30.dp)
+            )
+            if (settingsOpen) {
+                SettingsScreen(
+                    channels = channels,
+                    onClose = { settingsOpen = false },
+                    onAddChannel = onAddChannel,
+                    onDeleteChannel = onDeleteChannel
+                )
             }
-        )
+        }
         return
     }
 
@@ -249,10 +276,9 @@ private fun TvLiveScreen(channels: List<TvChannel>, remoteController: LiveRemote
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-    ) {        key("${selectedChannel.id}-$reloadToken") {
+        ) {        key("${selectedChannel.id}-$reloadToken") {
             LivePlaybackSurface(
-                url = selectedChannel.officialPage,
-                playbackType = PlaybackType.OFFICIAL_WEBVIEW,
+                channel = selectedChannel,
                 modifier = Modifier.fillMaxSize(),
                 onFirstFrame = { firstFrame = true; playbackError = null; noContentHint = false },
                 onError = { message -> playbackError = message }
@@ -307,17 +333,26 @@ private fun TvLiveScreen(channels: List<TvChannel>, remoteController: LiveRemote
         }
 
         Text(
-            text = "↑↓ 换台    ← 频道列表    OK 信息    返回 返回首页",
+            text = "↑↓ 换台    ← 频道列表    OK 信息    菜单键 设置    返回 返回首页",
             color = Color(0x99FFFFFF),
             fontSize = 13.sp,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 30.dp, bottom = 22.dp)
         )
+
+        if (settingsOpen) {
+            SettingsScreen(
+                channels = channels,
+                onClose = { settingsOpen = false },
+                onAddChannel = onAddChannel,
+                onDeleteChannel = onDeleteChannel
+            )
+        }
     }
 }
 
 @Composable
 private fun HomeScreen(
-    channels: List<TvChannel>,
+    channels: List<PlaybackChannel>,
     selectedIndex: Int,
     focusRequester: FocusRequester,
     onOpenLive: (Int) -> Unit
@@ -508,7 +543,7 @@ private fun WaitingOverlay(
 
 @Composable
 private fun ChannelInfoOverlay(
-    channel: TvChannel,
+    channel: PlaybackChannel,
     firstFrame: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -530,7 +565,7 @@ private fun ChannelInfoOverlay(
 
 @Composable
 private fun ChannelDrawer(
-    channels: List<TvChannel>,
+    channels: List<PlaybackChannel>,
     selectedIndex: Int,
     focusRequester: FocusRequester,
     focusedIndex: Int,
@@ -566,5 +601,105 @@ private fun ChannelDrawer(
         }
         Spacer(Modifier.weight(1f))
         Text("上下选择 · 确定播放 · 左键/返回关闭", color = SecondaryText, fontSize = 12.sp)
+    }
+}
+
+/**
+ * Settings screen. Add a channel by pasting a direct playback-page URL;
+ * optionally provide the <video> selector. Saved channels appear on the home screen.
+ */
+@Composable
+private fun SettingsScreen(
+    channels: List<PlaybackChannel>,
+    onClose: () -> Unit,
+    onAddChannel: (PlaybackChannel) -> Unit,
+    onDeleteChannel: (String) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    var selector by remember { mutableStateOf("#live-player video") }
+    var mode by remember { mutableStateOf("direct-url") }
+    var status by remember { mutableStateOf("") }
+    val customChannels = channels.filter { it.isCustom }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xEE070B12))
+            .zIndex(10f)
+            .padding(horizontal = 60.dp, vertical = 34.dp)
+    ) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("设置 · 添加直播源", color = Color.White, fontSize = 30.sp)
+            Text("填入官方直播页地址即可添加频道；direct-url 模式无需编写 JS。", color = SecondaryText, fontSize = 15.sp)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it },
+                    label = { Text("频道名称") }, singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = url, onValueChange = { url = it },
+                    label = { Text("直播页 URL (https://…)") }, singleLine = true,
+                    modifier = Modifier.weight(2f)
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = selector, onValueChange = { selector = it },
+                    label = { Text("video 选择器 (可留空=video)") }, singleLine = true,
+                    modifier = Modifier.weight(1f), enabled = mode == "direct-url"
+                )
+                OutlinedTextField(
+                    value = mode, onValueChange = { mode = it },
+                    label = { Text("模式: direct-url / in-page-switch") }, singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Button(onClick = {
+                    if (name.isBlank() || url.isBlank() || !url.startsWith("https://")) {
+                        status = "请填写名称与以 https:// 开头的地址"
+                    } else {
+                        onAddChannel(
+                            PlaybackChannel(
+                                id = "custom-${System.currentTimeMillis()}",
+                                name = name.trim(),
+                                group = "自定义",
+                                province = "自定义",
+                                officialPage = url.trim(),
+                                playMode = mode.trim().ifBlank { "direct-url" },
+                                selector = selector.trim().ifBlank { null },
+                                isCustom = true
+                            )
+                        )
+                        status = "已添加：${name.trim()}"
+                        name = ""; url = ""
+                    }
+                }) { Text("添加频道") }
+                Button(onClick = onClose) { Text("返回 (菜单键)") }
+                Text(status, color = Color(0xFFFFD28A), fontSize = 14.sp, modifier = Modifier.align(Alignment.CenterVertically))
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Text("已添加的自定义频道：", color = Color.White, fontSize = 20.sp)
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                itemsIndexed(customChannels, key = { _, c -> c.id }) { _, c ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(c.name, color = Color.White, fontSize = 18.sp)
+                            Text(c.officialPage, color = SecondaryText, fontSize = 12.sp)
+                        }
+                        Button(onClick = { onDeleteChannel(c.id) }) { Text("删除") }
+                    }
+                }
+            }
+        }
     }
 }

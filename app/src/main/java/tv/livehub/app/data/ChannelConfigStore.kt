@@ -3,6 +3,7 @@ package tv.livehub.app.data
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import tv.livehub.app.model.PlaybackChannel
 import java.util.UUID
 
 /** Local-only configuration. New sources remain PENDING until verified on-device. */
@@ -85,5 +86,73 @@ class ChannelConfigStore(context: Context) {
 
     private fun save(value: JSONArray) { prefs.edit().putString(KEY_CHANNELS, value.toString()).apply() }
 
-    companion object { private const val KEY_CHANNELS = "channels_v1" }
+    // ---- Custom channels created from the settings screen (direct-url mode) ----
+
+    @Synchronized fun customPlaybackChannels(): List<PlaybackChannel> {
+        val arr = JSONArray(prefs.getString(KEY_PLAYBACK_CHANNELS, "[]") ?: "[]")
+        val result = mutableListOf<PlaybackChannel>()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val backups = mutableListOf<String>()
+            o.optJSONArray("backupUrls")?.let { urls ->
+                for (j in 0 until urls.length()) backups.add(urls.optString(j))
+            }
+            result.add(
+                PlaybackChannel(
+                    id = o.optString("id"),
+                    name = o.optString("name"),
+                    group = o.optString("group", "自定义"),
+                    province = o.optString("province", "自定义"),
+                    officialPage = o.optString("url"),
+                    playMode = o.optString("playMode", "direct-url"),
+                    selector = o.optString("selector").ifBlank { null },
+                    enterFullscreenButton = o.optString("enterFullscreenButton").ifBlank { null },
+                    namespace = o.optString("namespace", "DirectLive"),
+                    backupUrls = backups,
+                    isCustom = true
+                )
+            )
+        }
+        return result
+    }
+
+    @Synchronized fun upsertPlaybackChannel(channel: PlaybackChannel) {
+        val arr = JSONArray(prefs.getString(KEY_PLAYBACK_CHANNELS, "[]") ?: "[]")
+        var target: JSONObject? = null
+        for (i in 0 until arr.length()) {
+            val item = arr.getJSONObject(i)
+            if (item.optString("id") == channel.id) { target = item; break }
+        }
+        val o = target ?: JSONObject().also { arr.put(it) }
+        o.put("id", channel.id)
+            .put("name", channel.name)
+            .put("group", channel.group)
+            .put("province", channel.province)
+            .put("url", channel.officialPage)
+            .put("playMode", channel.playMode)
+            .put("selector", channel.selector.orEmpty())
+            .put("enterFullscreenButton", channel.enterFullscreenButton.orEmpty())
+            .put("namespace", channel.namespace)
+        val backups = JSONArray()
+        channel.backupUrls.forEach { backups.put(it) }
+        o.put("backupUrls", backups)
+        prefs.edit().putString(KEY_PLAYBACK_CHANNELS, arr.toString()).apply()
+    }
+
+    @Synchronized fun deletePlaybackChannel(id: String): Boolean {
+        val old = JSONArray(prefs.getString(KEY_PLAYBACK_CHANNELS, "[]") ?: "[]")
+        val next = JSONArray()
+        var removed = false
+        for (i in 0 until old.length()) {
+            val item = old.getJSONObject(i)
+            if (item.optString("id") == id) removed = true else next.put(item)
+        }
+        if (removed) prefs.edit().putString(KEY_PLAYBACK_CHANNELS, next.toString()).apply()
+        return removed
+    }
+
+    companion object {
+        private const val KEY_CHANNELS = "channels_v1"
+        private const val KEY_PLAYBACK_CHANNELS = "playback_channels_v1"
+    }
 }

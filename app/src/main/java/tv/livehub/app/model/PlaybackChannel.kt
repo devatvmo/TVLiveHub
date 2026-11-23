@@ -1,0 +1,25 @@
+package tv.livehub.app.model
+
+/**
+ * Runtime channel carrying everything the web playback layer needs.
+ * Built from assets/manifest.json plus user-added channels from settings.
+ */
+data class PlaybackChannel(
+    val id: String,
+    val name: String,
+    val group: String = "",
+    val province: String = "",
+    val officialPage: String = "",
+    val playMode: String = "direct-url",
+    val selector: String? = null,
+    val enterFullscreenButton: String? = null,
+    val namespace: String = "DirectLive",
+    val adapterAsset: String? = null,
+    val backupUrls: List<String> = emptyList(),
+    val needLogin: Boolean = false,
+    val icon: String? = null,
+    val isCustom: Boolean = false
+) {
+    val allUrls: List<String>
+        get() = listOf(officialPage) + backupUrls.filter { it.isNotBlank() && it != officialPage }
+}
