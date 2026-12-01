@@ -50,7 +50,8 @@ function makeElement() {
   return el;
 }
 
-function makeDocument() {
+function makeDocument(channelName) {
+  const name = channelName || '测试频道';
   const doc = {
     readyState: 'complete',
     documentElement: makeElement(),
@@ -65,11 +66,27 @@ function makeDocument() {
     _listeners: {},
     fire(type) { (this._listeners[type] || []).forEach(fn => { try { fn({ target: null }); } catch (e) {} }); },
   };
+  // 一个可点击的测试频道元素：用于验证 legacy 脚本是否真的按名字点中了频道
+  const item = makeElement();
+  item.tagName = 'LI';
+  item.textContent = name;
+  item.clicked = 0;
+  item.click = function () { this.clicked++; };
+  const liveBox = makeElement();
+  liveBox.querySelectorAll = function () { return [item]; };
+  doc.querySelector = function (sel) { return sel === '.module_live' ? liveBox : null; };
+  // 只给"频道列表类"选择器返回测试频道；Tab/视频/浮层等一律返回空。
+  // 否则 cctv 切 Tab 时的点击会被误算成频道命中（假阳性）。
+  const CHANNEL_SEL = /li|\.c-label|collapse-item|a,button/i;
+  doc.querySelectorAll = function (sel) {
+    return CHANNEL_SEL.test(String(sel || '')) ? [item] : [];
+  };
+  doc._testItem = item;
   return doc;
 }
 
-function makeSandbox(namespace) {
-  const doc = makeDocument();
+function makeSandbox(namespace, channelName) {
+  const doc = makeDocument(channelName);
   const win = {
     document: doc,
     location: { href: 'https://example.com/live', host: 'example.com', protocol: 'https:' },
@@ -108,6 +125,7 @@ const OPTIONAL = ['rescan'];
 function run() {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
   const platforms = manifest.platforms.filter(p => p.playMode === 'in-page-switch');
+  const TEST_NAME = '测试频道';
   let pass = 0, fail = 0;
 
   console.log(`适配器契约冒烟测试：${platforms.length} 个 in-page-switch 平台\n`);
@@ -119,7 +137,7 @@ function run() {
       console.log(`✗ ${p.id.padEnd(10)} adapter 文件不存在: ${p.adapter}`);
       fail++; continue;
     }
-    const { win, sandbox } = makeSandbox(ns);
+    const { win, doc, sandbox } = makeSandbox(ns, TEST_NAME);
     let loadErr = null;
     try {
       vm.createContext(sandbox);
@@ -147,18 +165,17 @@ function run() {
       fail++; continue;
     }
 
-    // 真实调用一遍，抓立即异常
+    // 按宿主真实方式调用：所有平台一律传 {name,id,displayName} 对象 + callback
     const callErrors = [];
     try { obj.setMode && obj.setMode('tv'); } catch (e) { callErrors.push('setMode:' + e.message); }
     try { obj.mute && obj.mute(true); } catch (e) { callErrors.push('mute(true):' + e.message); }
     try { obj.mute && obj.mute(false); } catch (e) { callErrors.push('mute(false):' + e.message); }
+    const clickedBefore = doc._testItem ? doc._testItem.clicked : 0;
     try {
-      if (legacy) {
-        // v4.3 原始签名：cctv 用 (sid,name,displayName)，btime/nmtv 用 (name,cb)
-        obj.switchTo('测试频道', function () {});
-      } else {
-        obj.switchTo({ id: p.id, name: '测试频道', displayName: '测试频道' }, function () {});
-      }
+      obj.switchTo(
+        { id: TEST_NAME, name: TEST_NAME, displayName: TEST_NAME, stationId: TEST_NAME },
+        function () {}
+      );
     } catch (e) { callErrors.push('switchTo:' + e.message); }
     try { obj.rescan && obj.rescan(); } catch (e) { callErrors.push('rescan:' + e.message); }
 
@@ -167,7 +184,16 @@ function run() {
       fail++; continue;
     }
 
-    const tag = legacy ? 'v4.3原生接口' : '统一契约';
+    // legacy 三脚本必须证明：宿主对象参数已被归一化成频道名并真的点中了频道
+    if (legacy) {
+      const clicked = doc._testItem ? doc._testItem.clicked - clickedBefore : 0;
+      if (!clicked) {
+        console.log(`✗ ${p.id.padEnd(10)} 对象参数未触发频道点击（签名兼容失败）`);
+        fail++; continue;
+      }
+    }
+
+    const tag = legacy ? 'v4.3原生接口(对象参数已验证)' : '统一契约';
     console.log(`✓ ${p.id.padEnd(10)} ns=${ns.padEnd(9)} [${tag}] [${optional.join(',') || '无可选方法'}]`);
     pass++;
   }

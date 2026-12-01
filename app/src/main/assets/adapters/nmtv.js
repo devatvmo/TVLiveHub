@@ -1058,6 +1058,16 @@
   function __apiUnmute() { __unmuteAll(); }
   /* ===== /[v4.4] 换台即刻停声音 ===== */
 
+  /* ── 统一契约兼容层 ──
+   * 宿主统一调用 NS.switchTo({name,id,displayName}, cb)；
+   * v4.3 原脚本签名是 switchTo(name, cb)。只做入参归一化，
+   * 内部匹配/静音逻辑不动，旧的字符串调用方式照旧兼容。
+   */
+  function __normSwitchName(name) {
+    if (name && typeof name === 'object') return name.displayName || name.name || name.id || '';
+    return name;
+  }
+
   window.NMLive = {
     rescan: function () { try { return apply(); } catch (e) { return { err: String(e) }; } },
 
@@ -1105,8 +1115,8 @@
       };
     },
 
-    switchTo: function (name, cb) { return switchTo(name, cb); },
-    switchToRetry: function (name, cb) { return switchToRetry(name, cb); },
+    switchTo: function (name, cb) { return switchTo(__normSwitchName(name), cb); },
+    switchToRetry: function (name, cb) { return switchToRetry(__normSwitchName(name), cb); },
 
     /** 当前频道名（给 Java 侧读，稳定频道列表） */
     current: function () {

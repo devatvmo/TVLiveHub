@@ -1438,6 +1438,16 @@
   function __apiUnmute() { __unmuteAll(); }
   /* ===== /[v4.4] 换台即刻停声音 ===== */
 
+  /* ── 统一契约兼容层 ──
+   * 宿主统一调用 NS.switchTo({name,id,displayName}, cb)；
+   * v4.3 原脚本签名是 switchTo(name, cb)。只做入参归一化，
+   * 内部匹配/静音逻辑不动，旧的字符串调用方式照旧兼容。
+   */
+  function __normSwitchName(name) {
+    if (name && typeof name === 'object') return name.displayName || name.name || name.id || '';
+    return name;
+  }
+
   window.BTLive = {
     rescan: function () { try { return apply(); } catch (e) { return { err: String(e) }; } },
 
@@ -1464,8 +1474,9 @@
 
     getMode: function () { return MODE; },
 
-    /** 换台：name = 频道显示名 */
+    /** 换台：name = 频道显示名（兼容宿主传 {name,id,displayName} 对象） */
     switchTo: function (name, cb) {
+      name = __normSwitchName(name);
       try { return switchTo(name, cb); }
       catch (e) { fire(cb, { ok: false, err: String(e) }); }
     },

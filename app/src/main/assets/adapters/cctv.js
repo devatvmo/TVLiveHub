@@ -1224,6 +1224,20 @@
   function __apiUnmute() { __unmuteAll(); }
   /* ===== /[v4.4] 换台即刻停声音 ===== */
 
+  /* ── 统一契约兼容层 ──
+   * 配置驱动宿主统一调用 NS.switchTo({name,id,displayName}, cb)；
+   * v4.3 原脚本签名是 switchTo(stationId, name, displayName)。
+   * 这里只做入参归一化，内部 v4.3 匹配逻辑完全不动；
+   * 旧调用方式（单个字符串 / 三个字符串）保持原样兼容。
+   */
+  function __normSwitchArgs(a, b, c) {
+    if (a && typeof a === 'object') {
+      var nm = a.displayName || a.name || a.id || '';
+      return [a.id || a.stationId || nm, nm, nm];
+    }
+    return [a, b, c];
+  }
+
   window.TVLive = {
     rescan: function () { try { return apply(); } catch (e) { return { err: String(e) }; } },
     // 应急：一键撤销所有注入效果
@@ -1300,7 +1314,10 @@
         backdrop: !!document.getElementById('__tv_backdrop__')
       };
     },
-    switchTo: function (sid, name, displayName) { return switchTo(sid, name, displayName); },
+    switchTo: function (sid, name, displayName) {
+      var a = __normSwitchArgs(sid, name, displayName);
+      return switchTo(a[0], a[1], a[2]);
+    },
 
     /* 带 Tab 切换重试的换台。
      *
@@ -1312,6 +1329,11 @@
      *      {ok:false,err:'timeout'} 表示确实找不到。
      */
     switchToRetry: function (sid, name, displayName, done) {
+      var a = __normSwitchArgs(sid, name, displayName);
+      done = (typeof name === 'function') ? name
+           : (typeof displayName === 'function') ? displayName
+           : (typeof done === 'function') ? done : null;
+      sid = a[0]; name = a[1]; displayName = a[2];
       __muteForSwitch();
       var tries = 0, maxTries = 10;
       var byName = String(name || displayName || '').trim();
