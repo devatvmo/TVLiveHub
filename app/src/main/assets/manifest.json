@@ -131,6 +131,33 @@
       "options": { "muteOnSwitch": true, "waitMs": 1200 }
     },
     {
+      "id": "sdtv",
+      "name": "山东广播电视台",
+      "playMode": "direct-url",
+      "homeUrl": "https://v.iqilu.com/live/sdtv/",
+      "matchHosts": ["iqilu.com"],
+      "adapter": "adapters/direct-url.template.js",
+      "namespace": "SdLive",
+      "icon": "https://www.iqilu.com/favicon.ico",
+      "needLogin": false,
+      "selector": "#player-id",
+      "enterFullscreenButton": null,
+      "playingCheckEnabled": true,
+      "channels": [
+        { "id": "sdtv", "name": "山东卫视", "displayName": "山东卫视", "urls": ["https://v.iqilu.com/live/sdtv/"] },
+        { "id": "ggpd", "name": "新闻频道", "displayName": "山东新闻", "urls": ["https://v.iqilu.com/live/ggpd/"] },
+        { "id": "qlpd", "name": "齐鲁频道", "displayName": "齐鲁频道", "urls": ["https://v.iqilu.com/live/qlpd/"] },
+        { "id": "typd", "name": "体育休闲频道", "displayName": "体育休闲", "urls": ["https://v.iqilu.com/live/typd/"] },
+        { "id": "shpd", "name": "生活频道", "displayName": "生活频道", "urls": ["https://v.iqilu.com/live/shpd/"] },
+        { "id": "zypd", "name": "综艺频道", "displayName": "综艺频道", "urls": ["https://v.iqilu.com/live/zypd/"] },
+        { "id": "nkpd", "name": "农科频道", "displayName": "农科频道", "urls": ["https://v.iqilu.com/live/nkpd/"] },
+        { "id": "yspd", "name": "文旅频道", "displayName": "文旅频道", "urls": ["https://v.iqilu.com/live/yspd/"] },
+        { "id": "sepd", "name": "少儿频道", "displayName": "少儿频道", "urls": ["https://v.iqilu.com/live/sepd/"] }
+      ],
+      "_comment_channels": "direct-url 模式：每频道独立播放页，TCPlayer+HLS（tcplayer.v4.8.0+hls.min.js），video 选择器 #player-id。9 个频道来自首页 v.iqilu.com/live/ 实测链接。免登录。换台整页重载即可，静音靠 about:blank 清场 + 宿主兜底。",
+      "options": { "muteOnSwitch": true, "waitMs": 1200, "clearBeforeLoad": true }
+    },
+    {
       "id": "example-direct",
       "name": "示例卫视（direct-url 模板）",
       "playMode": "direct-url",
