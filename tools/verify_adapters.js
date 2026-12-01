@@ -449,6 +449,112 @@ function verifyCctvSatelliteExclusion(manifest) {
   return { pass, fail, lines };
 }
 
+/**
+ * 三层分类专项（用户 2026-12-01 明确）：
+ *  央视 = CCTV-1~17 全量；卫视 = 只收无独立省级平台的 17 家，已有省级台的 15 家不得出现；
+ *  且切 Tab 后 switchTo 必须同步补点一次（宿主只调用一次，没人补第二下）。
+ */
+function verifyThreeTierClassification(manifest) {
+  const lines = [];
+  let pass = 0, fail = 0;
+  const cctv = manifest.platforms.find(p => p.id === 'cctv');
+  const sat = manifest.platforms.find(p => p.id === 'satellite');
+  if (!cctv || !sat) {
+    return { pass: 0, fail: 1, lines: ['✗ 央视/卫视平台配置缺失'] };
+  }
+
+  // 1) 央视补全 CCTV-1~17
+  const ids = cctv.channels.map(c => c.id);
+  const missingCctv = [];
+  for (let i = 1; i <= 17; i++) if (!ids.includes('CCTV-' + i)) missingCctv.push('CCTV-' + i);
+  if (cctv.channels.length === 17 && missingCctv.length === 0) {
+    pass++; lines.push('✓ 央视频已补全 CCTV-1~17 共 17 个频道');
+  } else {
+    fail++; lines.push(`✗ 央视频频道不全: ${cctv.channels.length} 个, 缺 ${missingCctv.join(',')}`);
+  }
+
+  // 2) 卫视平台只收 17 家无独立省级平台的卫视；15 家已有省级台的不得出现
+  const PROVINCE_WITH_PLATFORM = new Set(['北京','内蒙古','云南','贵州','山东','福建','山西',
+    '吉林','黑龙江','海南','湖北','陕西','甘肃','新疆','宁夏']);
+  const ALIAS = { '东南卫视':'福建', '深圳卫视':'广东', '海南卫视':'海南', '东方卫视':'上海' };
+  const satNames = sat.channels.map(c => c.name);
+  const leaked = satNames.filter(n => {
+    const prov = ALIAS[n] || Object.keys(PROVINCE_WITH_PLATFORM).find(p => n.indexOf(p) >= 0);
+    return PROVINCE_WITH_PLATFORM.has(prov);
+  });
+  if (sat.channels.length === 17 && leaked.length === 0) {
+    pass++; lines.push('✓ 卫视类 17 家均为无独立省级平台的卫视，未混入已有省级台的卫视');
+  } else {
+    fail++; lines.push(`✗ 卫视类异常: ${sat.channels.length} 个, 混入 ${leaked.join(',')}`);
+  }
+
+  // 3) 央视频道不得混入卫视，卫视类不得混入 CCTV
+  if (cctv.channels.every(c => /^CCTV-\d+$/.test(c.id)) && sat.channels.every(c => /卫视$/.test(c.id))) {
+    pass++; lines.push('✓ 央视/卫视两类频道互不混入');
+  } else {
+    fail++; lines.push('✗ 央视/卫视两类频道混入对方内容');
+  }
+
+  // 4) 切 Tab 后同步补点：mock 一个只在 Tab2 可见的卫视项，切一次应直接命中
+  const doc = makeDocument('CCTV-1 综合');
+  const tabA = makeElement(), tabB = makeElement();
+  tabB.clicks = 0;
+  tabB.click = function () {
+    this.clicks++;
+    // 模拟 Vue 重渲染：切到 Tab2 后卫视项才可见（面积从 0 变正常），央视项隐藏
+    weishItem.getBoundingClientRect = () => ({ width: 100, height: 60, top: 0, bottom: 60, left: 0, right: 100 });
+    cctvItem.getBoundingClientRect = () => ({ width: 0, height: 0, top: 0, bottom: 0, left: 0, right: 0 });
+  };
+  const listHost = makeElement();
+  const cctvItem = makeElement();
+  cctvItem.className = 'tv-main-con-r-list-item-imga';
+  cctvItem.textContent = 'CCTV-1 综合';
+  const weishItem = makeElement();
+  weishItem.className = 'tv-main-con-r-list-item-imgb';
+  weishItem.textContent = '天津卫视';
+  weishItem.clicks = 0;
+  weishItem.click = function () { this.clicks++; };
+  listHost.children = [cctvItem, weishItem];
+  listHost.appendChild = function (c) {
+    this.children = this.children.filter(x => x !== c);
+    this.children.push(c);
+    c.parentElement = this;
+    return c;
+  };
+  // 默认 currentTab()=0：只有 -imga 有面积，-imgb 面积为 0
+  cctvItem.getBoundingClientRect = () => ({ width: 100, height: 60, top: 0, bottom: 60, left: 0, right: 100 });
+  weishItem.getBoundingClientRect = () => ({ width: 0, height: 0, top: 0, bottom: 0, left: 0, right: 0 });
+  doc.querySelectorAll = sel => {
+    const s = String(sel);
+    if (s === '.tv-main-con-r-tab-img') return [tabA, tabB];
+    if (s === 'a,button,li,span,div') return [cctvItem, weishItem];
+    return [];
+  };
+  doc.querySelector = sel => (String(sel) === '.tv-main-con-r-list-left' ? listHost : null);
+
+  const made = makeSandbox(cctv.namespace, 'CCTV-1 综合');
+  made.sandbox.document = doc;
+  vm.createContext(made.sandbox);
+  let loadErr = null;
+  try {
+    vm.runInContext(fs.readFileSync(path.join(ASSETS_DIR, cctv.adapter), 'utf8'), made.sandbox, {
+      filename: cctv.adapter, timeout: 3000,
+    });
+  } catch (e) { loadErr = e.message; }
+  if (loadErr) { fail++; lines.push(`✗ cctv 切Tab测试加载异常: ${loadErr}`); return { pass, fail, lines }; }
+  const api = made.win[cctv.namespace];
+  let result = null;
+  try { result = api.switchTo({ id: '天津卫视', name: '天津卫视', displayName: '天津卫视' }, function () {}); }
+  catch (e) { fail++; lines.push(`✗ cctv 切Tab后补点抛异常: ${e.message}`); return { pass, fail, lines }; }
+  if (result && (result.via === 'tab-click' || result.via === 'tab-click-id') && weishItem.clicks >= 1 && tabB.clicks === 1) {
+    pass++; lines.push('✓ cctv 切到卫视 Tab 后同步补点命中目标频道（宿主单次调用即可换台）');
+  } else {
+    fail++; lines.push(`✗ cctv 切Tab后未同步补点: result=${JSON.stringify(result)} 卫视点击=${weishItem.clicks} Tab点击=${tabB.clicks}`);
+  }
+
+  return { pass, fail, lines };
+}
+
 function run() {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
   const platforms = manifest.platforms.filter(p => p.playMode === 'in-page-switch');
@@ -549,6 +655,11 @@ function run() {
   direct.lines.forEach(line => console.log(line));
   pass += direct.pass;
   fail += direct.fail;
+
+  const tiers = verifyThreeTierClassification(manifest);
+  tiers.lines.forEach(line => console.log(line));
+  pass += tiers.pass;
+  fail += tiers.fail;
 
   console.log(`\n结果：通过 ${pass} / 失败 ${fail}`);
   process.exit(fail ? 1 : 0);

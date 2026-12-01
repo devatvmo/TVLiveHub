@@ -753,6 +753,9 @@
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
       if (el.children.length > 1) continue;
+      // 跳过当前不可见节点（另一 Tab 里 display:none 的项面积为 0）。
+      // 不跳过就会点到隐藏的卫视项——点了也不生效，正是"卫视切不到"的根因。
+      try { if (box(el).area <= 0) continue; } catch (e) {}
       var t = (el.textContent || '').trim().toLowerCase().replace(/[\s\-]/g, '');
       if (!t || t.length > 16) continue;
       if (t === want) {
@@ -932,6 +935,11 @@
     //    避免"本来就在目标组还乱切"。
     var want = isSatelliteName(byName) ? 1 : 0;
     if (currentTab() !== want && switchTab(want)) {
+      // 宿主 onPageFinished 只调一次 switchTo，没人在切 Tab 后补第二下。
+      // 这里切完 Tab 立即重新查询 DOM 再点一次（Vue 委托在祖先上，同步点击可用）；
+      // 若页面重渲染把节点换了导致这次没点上，仍返回 retry，由 switchToRetry 的 10 次轮询兜底。
+      if (byName && clickByName(byName)) return { ok: true, via: 'tab-click' };
+      if (sid && clickByName(sid)) return { ok: true, via: 'tab-click-id' };
       return { ok: false, via: 'tab-switch', retry: true };
     }
 
