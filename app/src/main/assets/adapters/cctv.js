@@ -810,6 +810,32 @@
    * 不写死 class，只认名字，页面改版也不怕。 */
   var SAT_HINT = /(东方卫视|湖南卫视|浙江卫视|江苏卫视|安徽卫视|山东卫视|天津卫视|广东卫视|深圳卫视|湖北卫视|四川卫视|重庆卫视|河南卫视|河北卫视|山西卫视|辽宁卫视|吉林卫视|黑龙江卫视|内蒙古卫视|陕西卫视|甘肃卫视|宁夏卫视|青海卫视|新疆卫视|西藏卫视|云南卫视|贵州卫视|广西卫视|东南卫视|江西卫视|海南卫视|中国教育电视台)/;
 
+  /* 按用户要求（2026-12-01）：央视频源只保留 CCTV 频道。
+   * 内蒙古卫视 / 北京卫视 / 陕西卫视等省级卫视一律不通过本源播放，
+   * 统一使用各自省级直播平台（btime / nmtv / snrtv ...）。
+   * 这里比 SAT_HINT 更宽：名字里带“卫视”即视为省级卫视，避免再漏掉北京卫视。 */
+  function isSatelliteName(name) {
+    return /(卫视|中国教育电视台)/.test(String(name || ''));
+  }
+
+  /* 持续隐藏央视频页面里的“卫视”Tab 与省级卫视频道项（-imgb）。
+   * 不碰播放器祖先链；apply() 每 2 秒重跑一次，可覆盖 Vue 重渲染。 */
+  function hideSatelliteChannels() {
+    try {
+      var tabs = document.querySelectorAll('.tv-main-con-r-tab-img');
+      if (tabs && tabs.length > 1) {
+        tabs[1].style.setProperty('display', 'none', 'important');
+      }
+      var host = document.querySelector('.tv-main-con-r-list-left');
+      if (!host) return;
+      for (var i = 0; i < host.children.length; i++) {
+        var el = host.children[i];
+        var cls = (el.className && typeof el.className === 'string') ? el.className : '';
+        if (/-imgb/.test(cls)) el.style.setProperty('display', 'none', 'important');
+      }
+    } catch (e) {}
+  }
+
   /* 换台主入口。
    *
    * 顺序：
@@ -821,6 +847,9 @@
    * ⚠ 切 Tab 后页面会重渲染换 DOM 节点，所以必须重新查询再点。
    */
   function switchTo(stationId, name, displayName) {
+    if (isSatelliteName(name || displayName)) {
+      return { ok: false, via: 'satellite-disabled', error: '省级卫视请使用对应省级直播平台' };
+    }
     __muteForSwitch();
     var sid = String(stationId || '').toLowerCase();
     // 优先用显示名匹配（"北京卫视""湖南卫视"），它才是页面上写的字；
@@ -1095,6 +1124,7 @@
 
     try {
       ensureBackdrop();        // 摘掉旧版遗留的网页内黑底（它会杀视频层）
+      hideSatelliteChannels(); // 央视频只留 CCTV，省级卫视 Tab/频道项持续隐藏
       var p = findPlayer();
       if (p) {
         state.player = p;
@@ -1334,6 +1364,11 @@
            : (typeof displayName === 'function') ? displayName
            : (typeof done === 'function') ? done : null;
       sid = a[0]; name = a[1]; displayName = a[2];
+      if (isSatelliteName(name || displayName)) {
+        var satErr = { ok: false, via: 'satellite-disabled', err: '省级卫视请使用对应省级直播平台' };
+        if (done) { try { done(satErr); } catch (e) {} }
+        return satErr;
+      }
       __muteForSwitch();
       var tries = 0, maxTries = 10;
       var byName = String(name || displayName || '').trim();

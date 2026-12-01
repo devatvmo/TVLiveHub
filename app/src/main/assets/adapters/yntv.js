@@ -12,7 +12,8 @@
  * 频道注意：页面只有 4 个 <li> 有效，云南娱乐/云南少儿/生活资讯被 HTML 注释掉了。
  * 契约见 docs/空壳播放器接入规范.md：window.YNLive.{ready,switchTo,rescan,setMode,mute,lastError}
  *
- * 铁律：只碰播放器祖先之外的节点；绝不隐藏 <video> 祖先链任何层（黑屏头号原因）。
+ * 铁律：TV 模式只给播放器祖先链改定位（fixed/absolute），绝不 display:none 任何一层（黑屏头号原因）；
+ *       频道条等兄弟节点才做视觉隐藏，DOM 保留供适配器点击。
  */
 (function () {
   'use strict';
@@ -54,15 +55,30 @@
   function apply() {
     var v = findPlayer();
     if (!v) return false;
-    // 只做安全改造：垫黑底 + 标记 TV 模式，不隐藏播放器祖先链。
+    // TV 全屏：把播放器祖先链钉满视口（不 display:none，避免黑屏），
+    // 只隐藏频道条/右侧资讯/页头页脚等播放器兄弟节点；频道条 DOM 保留供 el.click() 换台。
     try {
       document.body.classList.add('tvlive-tv-mode');
       if (!$('#__tvlive_style__')) {
         var st = document.createElement('style');
         st.id = '__tvlive_style__';
         st.textContent =
-          'body.tvlive-tv-mode{overflow:hidden;background:#000;}' +
-          'body.tvlive-tv-mode #live-video{background:#000;}' +
+          'html,body.tvlive-tv-mode{margin:0!important;padding:0!important;width:100%!important;' +
+            'height:100%!important;overflow:hidden!important;background:#000!important;zoom:1!important;}' +
+          'body.tvlive-tv-mode .header,body.tvlive-tv-mode .footer,' +
+            'body.tvlive-tv-mode .pindao-main-topbox,body.tvlive-tv-mode .pindao-main-bottom-ri{' +
+            'display:none!important;}' +
+          'body.tvlive-tv-mode .pindao-main-box,body.tvlive-tv-mode .pindao-main-bottom,' +
+            'body.tvlive-tv-mode .pindao-main-bottom-le{position:fixed!important;' +
+            'inset:0!important;top:0!important;left:0!important;right:0!important;bottom:0!important;' +
+            'width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;' +
+            'margin:0!important;padding:0!important;overflow:hidden!important;background:#000!important;' +
+            'box-sizing:border-box!important;float:none!important;}' +
+          'body.tvlive-tv-mode #live-video,body.tvlive-tv-mode .video-js,' +
+            'body.tvlive-tv-mode .vjs-tech{position:absolute!important;inset:0!important;' +
+            'top:0!important;left:0!important;width:100%!important;height:100%!important;' +
+            'padding-top:0!important;max-width:none!important;max-height:none!important;background:#000!important;}' +
+          'body.tvlive-tv-mode video{object-fit:contain!important;}' +
           'body.tvlive-tv-mode .vjs-big-play-button{display:none!important;}';
         (document.head || document.documentElement).appendChild(st);
       }

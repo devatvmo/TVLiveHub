@@ -12,9 +12,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +53,9 @@ private class LiveRemoteController {
     var onKey: ((Int) -> Boolean)? = null
     fun dispatch(keyCode: Int): Boolean = onKey?.invoke(keyCode) == true
 }
+
+/** 频道抽屉按平台（province）分组；indices 保存全局 channel 下标，换台仍走 selectedIndex。 */
+private data class DrawerCategory(val name: String, val indices: List<Int>)
 
 class MainActivity : ComponentActivity() {
     private val remoteController = LiveRemoteController()
@@ -153,6 +158,38 @@ private fun TvLiveScreen(
     val homeFocusRequester = remember { FocusRequester() }
     val drawerFocusRequester = remember { FocusRequester() }
     var drawerFocusedIndex by remember { mutableIntStateOf(0) }
+    var drawerCategoryIndex by remember { mutableIntStateOf(0) }
+
+    // 频道抽屉分类：按平台归组，保持 manifest 顺序；空 group 归入“其他”。
+    val drawerCategories = remember(channels) {
+        val grouped = LinkedHashMap<String, MutableList<Int>>()
+        channels.forEachIndexed { index, channel ->
+            val key = channel.province.ifBlank { channel.group.ifBlank { "其他" } }
+            grouped.getOrPut(key) { mutableListOf() }.add(index)
+        }
+        grouped.map { (name, indices) -> DrawerCategory(name, indices) }
+    }
+
+    fun openDrawer() {
+        drawerCategoryIndex = drawerCategories.indexOfFirst { selectedIndex in it.indices }
+            .coerceAtLeast(0)
+        drawerFocusedIndex = selectedIndex
+        drawerOpen = true
+    }
+
+    fun moveDrawerFocus(delta: Int) {
+        val indices = drawerCategories.getOrNull(drawerCategoryIndex)?.indices ?: return
+        if (indices.isEmpty()) return
+        val pos = indices.indexOf(drawerFocusedIndex)
+        val next = if (pos < 0) 0 else (pos + delta + indices.size) % indices.size
+        drawerFocusedIndex = indices[next]
+    }
+
+    fun switchDrawerCategory(delta: Int) {
+        if (drawerCategories.isEmpty()) return
+        drawerCategoryIndex = (drawerCategoryIndex + delta + drawerCategories.size) % drawerCategories.size
+        drawerFocusedIndex = drawerCategories[drawerCategoryIndex].indices.firstOrNull() ?: selectedIndex
+    }
 
     val context = LocalContext.current
     val activity = context as? ComponentActivity
@@ -190,12 +227,15 @@ private fun TvLiveScreen(
         remoteController.onKey = { code ->
             when (code) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (page == "live") {
-                    drawerFocusedIndex = selectedIndex
-                    drawerOpen = true
+                    if (drawerOpen) drawerOpen = false else openDrawer()
+                    true
+                } else false
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (page == "live" && drawerOpen) {
+                    switchDrawerCategory(1)
                     true
                 } else false
                 KeyEvent.KEYCODE_DPAD_UP -> if (page == "live") {
-                    if (drawerOpen) drawerFocusedIndex = (drawerFocusedIndex - 1 + channels.size) % channels.size
+                    if (drawerOpen) moveDrawerFocus(-1)
                     else {
                         selectedIndex = (selectedIndex - 1 + channels.size) % channels.size
                         reloadToken++; firstFrame = false; playbackError = null; noContentHint = false; infoVisible = true
@@ -203,7 +243,7 @@ private fun TvLiveScreen(
                     true
                 } else false
                 KeyEvent.KEYCODE_DPAD_DOWN -> if (page == "live") {
-                    if (drawerOpen) drawerFocusedIndex = (drawerFocusedIndex + 1) % channels.size
+                    if (drawerOpen) moveDrawerFocus(1)
                     else {
                         selectedIndex = (selectedIndex + 1) % channels.size
                         reloadToken++; firstFrame = false; playbackError = null; noContentHint = false; infoVisible = true
@@ -313,9 +353,12 @@ private fun TvLiveScreen(
             ) {
                 ChannelDrawer(
                     channels = channels,
+                    categories = drawerCategories,
+                    categoryIndex = drawerCategoryIndex,
                     selectedIndex = selectedIndex,
                     focusRequester = drawerFocusRequester,
                     focusedIndex = drawerFocusedIndex,
+                    onCategoryChange = { drawerCategoryIndex = it },
                     onMoveFocus = { drawerFocusedIndex = it },
                     onClose = { drawerOpen = false },
                     onSelect = {
@@ -573,9 +616,12 @@ private fun ChannelInfoOverlay(
 @Composable
 private fun ChannelDrawer(
     channels: List<PlaybackChannel>,
+    categories: List<DrawerCategory>,
+    categoryIndex: Int,
     selectedIndex: Int,
     focusRequester: FocusRequester,
     focusedIndex: Int,
+    onCategoryChange: (Int) -> Unit,
     onMoveFocus: (Int) -> Unit,
     onClose: () -> Unit,
     onSelect: (Int) -> Unit,
@@ -585,29 +631,58 @@ private fun ChannelDrawer(
         modifier.padding(start = 26.dp, end = 20.dp, top = 28.dp, bottom = 22.dp)
     ) {
         Text("频道列表", color = Color.White, fontSize = 27.sp)
-        Text("官方频道 · 官方网页入口", color = SecondaryText, fontSize = 14.sp)
-        Spacer(Modifier.height(22.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
-                val focused = focusedIndex == index
-                Surface(
-                    color = when { focused -> Color(0xFF244875); selectedIndex == index -> Color(0xFF1A2B42); else -> Color.Transparent },
-                    border = if (focused) BorderStroke(2.dp, Accent) else null,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(76.dp)
-                ) {
-                    Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(channel.name, color = Color.White, fontSize = 19.sp)
-                            Text("官方网页 · 待实机验证", color = SecondaryText, fontSize = 12.sp)
+        Text("← 关闭    → 切换分类    ↑↓ 选择    OK 播放", color = SecondaryText, fontSize = 13.sp)
+        Spacer(Modifier.height(16.dp))
+        if (categories.isNotEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                itemsIndexed(categories) { index, category ->
+                    val selected = index == categoryIndex
+                    Surface(
+                        color = if (selected) Color(0xFF244875) else Panel,
+                        border = if (selected) BorderStroke(2.dp, Accent) else null,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.height(42.dp).clickable {
+                            onCategoryChange(index)
+                            category.indices.firstOrNull()?.let(onMoveFocus)
                         }
-                        if (selectedIndex == index) Text("正在播放", color = Color(0xFF9CC7FF), fontSize = 12.sp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
+                            Text(
+                                "${category.name} ${category.indices.size}",
+                                color = if (selected) Color.White else SecondaryText,
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            val current = categories[categoryIndex.coerceIn(categories.indices)]
+            Text("${current.name} · ${current.indices.size} 个频道", color = Color(0xFFD8E6F8), fontSize = 15.sp)
+            Spacer(Modifier.height(10.dp))
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                itemsIndexed(current.indices, key = { _, index -> channels[index].id }) { _, index ->
+                    val channel = channels[index]
+                    val focused = focusedIndex == index
+                    Surface(
+                        color = when { focused -> Color(0xFF244875); selectedIndex == index -> Color(0xFF1A2B42); else -> Color.Transparent },
+                        border = if (focused) BorderStroke(2.dp, Accent) else null,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(76.dp)
+                    ) {
+                        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(channel.name, color = Color.White, fontSize = 19.sp)
+                                Text("官方网页 · 待实机验证", color = SecondaryText, fontSize = 12.sp)
+                            }
+                            if (selectedIndex == index) Text("正在播放", color = Color(0xFF9CC7FF), fontSize = 12.sp)
+                        }
                     }
                 }
             }
         }
         Spacer(Modifier.weight(1f))
-        Text("上下选择 · 确定播放 · 左键/返回关闭", color = SecondaryText, fontSize = 12.sp)
+        Text("← / 返回关闭    → 切分类    ↑↓ 换焦点    OK 播放", color = SecondaryText, fontSize = 12.sp)
     }
 }
 

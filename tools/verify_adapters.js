@@ -23,7 +23,11 @@ const MANIFEST = path.join(ASSETS_DIR, 'manifest.json');
 function makeElement() {
   const el = {
     tagName: 'DIV',
-    style: {},
+    style: {
+      setProperty(k, v) { this[k] = v; },
+      removeProperty(k) { delete this[k]; },
+      getPropertyValue(k) { return this[k] || ''; },
+    },
     children: [],
     parentElement: null,
     classList: { add() {}, remove() {}, contains() { return false; } },
@@ -218,6 +222,90 @@ function verifySnrtvChannels(manifest) {
   return { pass, fail, lines };
 }
 
+/** 云南专项：确认 TV 模式全屏样式已注入，且频道条只视觉隐藏、DOM 未删。 */
+function verifyYntvFullscreen(manifest) {
+  const platform = manifest.platforms.find(p => p.id === 'yntv');
+  if (!platform) return { pass: 0, fail: 1, lines: ['✗ yntv 平台配置缺失'] };
+  const doc = makeDocument('云南卫视');
+  const video = makeElement();
+  video.tagName = 'VIDEO';
+  doc.querySelector = sel => (/video/i.test(String(sel)) ? video : null);
+  doc.querySelectorAll = sel => (String(sel) === 'video' ? [video] : []);
+  const made = makeSandbox(platform.namespace, '云南卫视');
+  const ctx = made.sandbox;
+  ctx.document = doc;
+  vm.createContext(ctx);
+  try {
+    vm.runInContext(fs.readFileSync(path.join(ASSETS_DIR, platform.adapter), 'utf8'), ctx, {
+      filename: platform.adapter, timeout: 3000,
+    });
+  } catch (e) {
+    return { pass: 0, fail: 1, lines: [`✗ yntv 加载异常: ${e.message}`] };
+  }
+  const style = doc.head.children.find(x => x.id === '__tvlive_style__');
+  const css = style ? style.textContent : '';
+  const need = ['position:fixed', '#live-video', '.pindao-main-bottom-le', '.pindao-main-topbox', 'zoom:1'];
+  const missing = need.filter(k => css.indexOf(k) < 0);
+  if (missing.length) {
+    return { pass: 0, fail: 1, lines: [`✗ yntv 全屏样式缺少: ${missing.join(', ')}`] };
+  }
+  return { pass: 1, fail: 0, lines: ['✓ yntv TV 全屏布局样式已注入（频道条仅视觉隐藏）'] };
+}
+
+/** 央视频专项：内蒙古/北京/陕西等省级卫视不得从央视频源切换，页面上也要隐藏卫视 Tab/频道项。 */
+function verifyCctvSatelliteExclusion(manifest) {
+  const platform = manifest.platforms.find(p => p.id === 'cctv');
+  if (!platform) return { pass: 0, fail: 1, lines: ['✗ cctv 平台配置缺失'] };
+
+  const doc = makeDocument('CCTV-1 综合');
+  const tabA = makeElement();
+  const tabB = makeElement();
+  tabB.clicks = 0;
+  tabB.click = function () { this.clicks++; };
+  const listHost = makeElement();
+  const cctvItem = makeElement();
+  cctvItem.className = 'tv-main-con-r-list-item-imga';
+  const satelliteItem = makeElement();
+  satelliteItem.className = 'tv-main-con-r-list-item-imgb';
+  listHost.children = [cctvItem, satelliteItem];
+  doc.querySelectorAll = sel => (String(sel) === '.tv-main-con-r-tab-img' ? [tabA, tabB] : []);
+  doc.querySelector = sel => (String(sel) === '.tv-main-con-r-list-left' ? listHost : null);
+
+  const made = makeSandbox(platform.namespace, 'CCTV-1 综合');
+  const ctx = made.sandbox;
+  ctx.document = doc;
+  vm.createContext(ctx);
+  let loadErr = null;
+  try {
+    vm.runInContext(fs.readFileSync(path.join(ASSETS_DIR, platform.adapter), 'utf8'), ctx, {
+      filename: platform.adapter, timeout: 3000,
+    });
+  } catch (e) { loadErr = e.message; }
+  if (loadErr) return { pass: 0, fail: 1, lines: [`✗ cctv 加载异常: ${loadErr}`] };
+
+  const api = made.win[platform.namespace];
+  const lines = [];
+  let pass = 0, fail = 0;
+  for (const satName of ['内蒙古卫视', '北京卫视', '陕西卫视']) {
+    let result = null;
+    try { result = api.switchTo({ id: satName, name: satName, displayName: satName }, function () {}); }
+    catch (e) { lines.push(`✗ cctv 拒绝 ${satName} 时抛异常: ${e.message}`); fail++; continue; }
+    if (result && result.via === 'satellite-disabled' && tabB.clicks === 0) pass++;
+    else { lines.push(`✗ cctv 未拒绝省级卫视 ${satName}: ${JSON.stringify(result)}`); fail++; }
+  }
+
+  // apply() 每 2 秒重跑；rescan 触发一次后立即检查隐藏结果
+  try { api.rescan && api.rescan(); } catch (e) { lines.push(`✗ cctv rescan 抛异常: ${e.message}`); fail++; }
+  if (tabB.style.display === 'none' && satelliteItem.style.display === 'none' && cctvItem.style.display !== 'none') {
+    pass++;
+  } else {
+    lines.push('✗ cctv 页面未隐藏卫视 Tab / -imgb 频道项，或误隐藏了 CCTV 频道');
+    fail++;
+  }
+  if (!fail) lines.push('✓ cctv 省级卫视已禁用（内蒙古/北京/陕西），页面卫视 Tab 与频道项已隐藏');
+  return { pass, fail, lines };
+}
+
 function run() {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
   const platforms = manifest.platforms.filter(p => p.playMode === 'in-page-switch');
@@ -298,6 +386,16 @@ function run() {
   snrtv.lines.forEach(line => console.log(line));
   pass += snrtv.pass;
   fail += snrtv.fail;
+
+  const yntv = verifyYntvFullscreen(manifest);
+  yntv.lines.forEach(line => console.log(line));
+  pass += yntv.pass;
+  fail += yntv.fail;
+
+  const cctv = verifyCctvSatelliteExclusion(manifest);
+  cctv.lines.forEach(line => console.log(line));
+  pass += cctv.pass;
+  fail += cctv.fail;
 
   console.log(`\n结果：通过 ${pass} / 失败 ${fail}`);
   process.exit(fail ? 1 : 0);
