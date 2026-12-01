@@ -66,10 +66,27 @@
       "needLogin": false,
       "channels": [
         { "id": "内蒙古卫视", "name": "内蒙古卫视", "displayName": "内蒙古卫视" },
-        { "id": "内蒙古文体娱乐", "name": "内蒙古文体娱乐", "displayName": "内蒙古文体娱乐" },
-        { "id": "内蒙古少儿", "name": "内蒙古少儿", "displayName": "内蒙古少儿" }
+        { "id": "蒙语卫视", "name": "内蒙古蒙古语卫视", "displayName": "内蒙古蒙古语卫视" },
+        { "id": "新闻综合", "name": "新闻综合", "displayName": "新闻综合" },
+        { "id": "经济生活", "name": "经济生活", "displayName": "经济生活" },
+        { "id": "少儿频道", "name": "少儿频道", "displayName": "少儿频道" },
+        { "id": "文体娱乐", "name": "文体娱乐", "displayName": "文体娱乐" },
+        { "id": "农牧频道", "name": "农牧频道", "displayName": "农牧频道" },
+        { "id": "蒙语文化", "name": "内蒙古蒙古语文化频道", "displayName": "内蒙古蒙古语文化频道" },
+        { "id": "呼和浩特", "name": "呼和浩特", "displayName": "呼和浩特" },
+        { "id": "包头", "name": "包头", "displayName": "包头" },
+        { "id": "乌海", "name": "乌海", "displayName": "乌海" },
+        { "id": "赤峰", "name": "赤峰", "displayName": "赤峰" },
+        { "id": "呼伦贝尔", "name": "呼伦贝尔", "displayName": "呼伦贝尔" },
+        { "id": "兴安盟", "name": "兴安盟", "displayName": "兴安盟" },
+        { "id": "通辽", "name": "通辽", "displayName": "通辽" },
+        { "id": "锡林郭勒", "name": "锡林郭勒", "displayName": "锡林郭勒" },
+        { "id": "乌兰察布", "name": "乌兰察布", "displayName": "乌兰察布" },
+        { "id": "鄂尔多斯", "name": "鄂尔多斯", "displayName": "鄂尔多斯" },
+        { "id": "巴彦淖尔", "name": "巴彦淖尔", "displayName": "巴彦淖尔" },
+        { "id": "阿拉善", "name": "阿拉善", "displayName": "阿拉善" }
       ],
-      "_comment_channels": "频道名需与页面 .tv-list .tv-dete .collapse-box .collapse-item .c-label 中的文本一致",
+      "_comment_channels": "20 个频道（8 本级 + 12 地市），来自 v4.3 ChannelTable.addNmtv 实测表。name 为传给 NMLive.switchToRetry 的完整名，须与页面 .tv-list .tv-dete .collapse-box .collapse-item .c-label 文本一致；脚本 normName 会忽略空格/横线/间隔号并兼容·频道·后缀。",
       "options": { "muteOnSwitch": true, "waitMs": 1200 }
     },
     {
