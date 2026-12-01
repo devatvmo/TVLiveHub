@@ -411,6 +411,11 @@ private fun HomeScreen(
     }
     val rows = provinceChannels.chunked(3)
     val listState = rememberLazyListState()
+    val provinceTabListState = rememberLazyListState()
+
+    LaunchedEffect(selectedProvinceIndex) {
+        if (provinces.isNotEmpty()) provinceTabListState.animateScrollToItem(selectedProvinceIndex.coerceIn(provinces.indices))
+    }
 
     LaunchedEffect(selectedProvinceIndex, focusedChannelIndex, tabsFocused) {
         if (!tabsFocused && rows.isNotEmpty()) {
@@ -496,15 +501,19 @@ private fun HomeScreen(
             Text("按省份选择频道", color = Color.White, fontSize = 27.sp)
             Text("选择省级标签，查看该地区的广电频道", color = SecondaryText, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
             Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                provinces.forEachIndexed { index, province ->
+            LazyRow(
+                state = provinceTabListState,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                itemsIndexed(provinces, key = { _, province -> province }) { index, province ->
                     val selected = selectedProvinceIndex == index
                     val focused = tabsFocused && selected
                     Surface(
                         color = if (selected) Color(0xFF244875) else Panel,
                         border = if (focused) BorderStroke(2.dp, Accent) else null,
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f).height(54.dp)
+                        modifier = Modifier.width(126.dp).height(54.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(province, color = if (selected) Color.White else SecondaryText, fontSize = 17.sp)
