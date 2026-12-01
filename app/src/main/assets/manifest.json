@@ -90,6 +90,47 @@
       "options": { "muteOnSwitch": true, "waitMs": 1200 }
     },
     {
+      "id": "yntv",
+      "name": "云南广播电视台",
+      "playMode": "in-page-switch",
+      "homeUrl": "https://www.yntv.cn/live.html",
+      "matchHosts": ["yntv.cn"],
+      "adapter": "adapters/yntv.js",
+      "namespace": "YNLive",
+      "icon": "https://www.yntv.cn/favicon.ico",
+      "needLogin": false,
+      "channels": [
+        { "id": "ynws", "name": "云南卫视", "displayName": "云南卫视" },
+        { "id": "ynds", "name": "云南都市", "displayName": "云南都市" },
+        { "id": "yngg", "name": "康旅频道", "displayName": "康旅频道" },
+        { "id": "lmgj", "name": "澜湄国际", "displayName": "澜湄国际" }
+      ],
+      "_comment_channels": "Video.js 7.10.2 + HLS，换台点 .pindao-lmlist-item → jmd3(pdname) → 拉 yntv-api 签名 → player.src(m3u8)。页面原只有 4 个有效 li；云南娱乐/云南少儿/生活资讯被 HTML 注释掉，故未列入。流带 wsSecret 动态签名，不可抓 URL 存配置。",
+      "options": { "muteOnSwitch": true, "waitMs": 1200 }
+    },
+    {
+      "id": "gzstv",
+      "name": "贵州广播电视台",
+      "playMode": "in-page-switch",
+      "homeUrl": "https://www.gzstv.com/tv/ch01",
+      "matchHosts": ["gzstv.com"],
+      "adapter": "adapters/gzstv.js",
+      "namespace": "GZLive",
+      "icon": "https://www.gzstv.com/favicon.ico",
+      "needLogin": false,
+      "channels": [
+        { "id": "ch01", "name": "贵州卫视频道", "displayName": "贵州卫视" },
+        { "id": "ch02", "name": "贵州公共频道", "displayName": "贵州公共" },
+        { "id": "ch03", "name": "影视文艺频道", "displayName": "影视文艺" },
+        { "id": "ch04", "name": "大众生活频道", "displayName": "大众生活" },
+        { "id": "ch05", "name": "生态·乡村频道", "displayName": "生态乡村" },
+        { "id": "ch06", "name": "科教健康频道", "displayName": "科教健康" },
+        { "id": "ch13", "name": "贵州移动电视频道", "displayName": "移动电视" }
+      ],
+      "_comment_channels": "Nuxt SPA + Video.js + HLS。换台点隐藏下拉 .dropdown-menu-item a[href=/tv/chNN] → Vue Router 软路由，不触发 onPageFinished，脚本靠 popstate/rescan 自愈。name 与下拉菜单文本一致（含·）；id 用 chNN，适配器两种都能匹配。",
+      "options": { "muteOnSwitch": true, "waitMs": 1200 }
+    },
+    {
       "id": "example-direct",
       "name": "示例卫视（direct-url 模板）",
       "playMode": "direct-url",
