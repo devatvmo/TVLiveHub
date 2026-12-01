@@ -44,6 +44,11 @@
     return Array.prototype.slice.call((root || document).querySelectorAll(sel));
   }
   function norm(s) { return (s || '').replace(/[\s·・\-—_]/g, '').trim().toLowerCase(); }
+  // manifest displayName 带台名前缀（「陕西新闻资讯」），页面 li 只写频道名（「新闻资讯」）。
+  // 精确 data-num 匹配优先；这里是名称兜底，去掉前缀后做双向包含匹配。
+  function stripPrefix(s) {
+    return (s || '').replace(/^(陕西广播电视台|陕西网络广播电视台|陕西)/, '');
+  }
 
   function findPlayer() {
     for (var i = 0; i < CFG.playerSelectors.length; i++) {
@@ -61,11 +66,25 @@
       if (!$('#__tvlive_style__')) {
         var st = document.createElement('style');
         st.id = '__tvlive_style__';
+        // 陕西页面 playBox 只占 16:9 且 mainBox 右侧留 300px 节目单，TV 模式必须铺满视口。
+        // 频道条只做视觉隐藏（display:none），DOM 保留，适配器仍可 el.click() 换台。
         st.textContent =
-          'body.tvlive-tv-mode{overflow:hidden;background:#000;}' +
-          'body.tvlive-tv-mode #videoBox{background:#000;}' +
-          'body.tvlive-tv-mode .dplayer-bezel-icon{display:none!important;}' +
-          'body.tvlive-tv-mode .dplayer-mask-icon{display:none!important;}';
+          'html,body.tvlive-tv-mode{margin:0!important;padding:0!important;width:100%!important;height:100%!important;' +
+            'overflow:hidden!important;background:#000!important;}' +
+          'body.tvlive-tv-mode .logo,body.tvlive-tv-mode .header-bg,body.tvlive-tv-mode .footer,' +
+            'body.tvlive-tv-mode .programBox,body.tvlive-tv-mode .responsiveBox>.btnBox{display:none!important;}' +
+          'body.tvlive-tv-mode section.bgDark,body.tvlive-tv-mode .responsiveBox,' +
+            'body.tvlive-tv-mode .mainBox,body.tvlive-tv-mode .playBox{position:fixed!important;' +
+            'inset:0!important;top:0!important;left:0!important;right:0!important;bottom:0!important;' +
+            'width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;' +
+            'margin:0!important;padding:0!important;overflow:hidden!important;background:#000!important;' +
+            'box-sizing:border-box!important;}' +
+          'body.tvlive-tv-mode .playBox{padding-top:0!important;}' +
+          'body.tvlive-tv-mode #videoBox{position:absolute!important;inset:0!important;top:0!important;left:0!important;' +
+            'width:100%!important;height:100%!important;background:#000!important;}' +
+          'body.tvlive-tv-mode #videoBox .dplayer{width:100%!important;height:100%!important;}' +
+          'body.tvlive-tv-mode video{object-fit:contain!important;}' +
+          'body.tvlive-tv-mode .dplayer-bezel-icon,body.tvlive-tv-mode .dplayer-mask-icon{display:none!important;}';
         (document.head || document.documentElement).appendChild(st);
       }
     } catch (e) { state.lastError = String(e); }
@@ -91,10 +110,17 @@
         if (itemTag(items[i]) === id) return items[i];
       }
     }
-    // 2) 名称匹配兜底
+    // 2) 名称匹配兜底：先精确，再去台名前缀后双向包含
     if (target) {
       for (var j = 0; j < items.length; j++) {
         if (norm(itemName(items[j])) === target) return items[j];
+      }
+      var shortTarget = norm(stripPrefix(name));
+      for (var k = 0; k < items.length; k++) {
+        var tagName = norm(itemName(items[k]));
+        if (shortTarget && (tagName.indexOf(shortTarget) >= 0 || shortTarget.indexOf(tagName) >= 0)) {
+          return items[k];
+        }
       }
     }
     return null;

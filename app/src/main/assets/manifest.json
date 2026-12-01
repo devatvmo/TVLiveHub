@@ -311,6 +311,7 @@
       "matchHosts": ["snrtv.com", "cnwest.com"],
       "adapter": "adapters/snrtv.js",
       "namespace": "SnLive",
+      "passChannelIdToAdapter": true,
       "icon": "http://res.cnwest.com/t/site/10001/a209bcf3e52b0593bd2c51ae47c9d6ab/assets/snrtv2020/images/logo.png",
       "needLogin": false,
       "channels": [

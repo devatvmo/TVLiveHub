@@ -27,6 +27,9 @@ class ManifestRepository(context: Context) {
                 val selector = platform.optString("selector").ifBlank { null }
                 val enterBtn = platform.optString("enterFullscreenButton").ifBlank { null }
                 val homeUrl = platform.optString("homeUrl")
+                // 陕西等页面用 data-num/tag 标识频道时，displayName 无法精确匹配；
+                // 平台显式声明后才把 manifest 的原始 channel id 传给 adapter。
+                val passAdapterKey = platform.optBoolean("passChannelIdToAdapter", false)
                 val province = platform.optString("name", platform.optString("id"))
                 val channels = platform.optJSONArray("channels") ?: continue
                 for (j in 0 until channels.length()) {
@@ -41,9 +44,10 @@ class ManifestRepository(context: Context) {
                         homeUrl
                     }
                     val displayName = c.optString("displayName", c.optString("name"))
+                    val channelKey = c.optString("id", j.toString())
                     result.add(
                         PlaybackChannel(
-                            id = "${platform.optString("id")}-${c.optString("id", j.toString())}",
+                            id = "${platform.optString("id")}-$channelKey",
                             name = displayName,
                             group = province,
                             province = province,
@@ -53,6 +57,8 @@ class ManifestRepository(context: Context) {
                             enterFullscreenButton = enterBtn,
                             namespace = namespace,
                             adapterAsset = adapter,
+                            adapterKey = channelKey.ifBlank { null },
+                            passAdapterKey = passAdapterKey,
                             backupUrls = backups
                         )
                     )

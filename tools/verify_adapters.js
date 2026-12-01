@@ -122,6 +122,102 @@ const LEGACY_OPTIONAL_ERROR = new Set(['NMLive']);
 const REQUIRED = ['ready', 'switchTo', 'setMode', 'mute', 'lastError'];
 const OPTIONAL = ['rescan'];
 
+/**
+ * 陕西专项：manifest displayName 带「陕西」前缀，页面 li 只写频道名；
+ * 宿主必须把 manifest 原始 id（data-num）传给 adapter 才能精确换台。
+ * 这里按真实页面 DOM 重放 8 个频道，验证 id 精确匹配和名称兜底都不会落到默认台。
+ */
+function verifySnrtvChannels(manifest) {
+  const platform = manifest.platforms.find(p => p.id === 'snrtv');
+  if (!platform) return { pass: 0, fail: 1, lines: ['✗ snrtv 平台配置缺失'] };
+  if (platform.passChannelIdToAdapter !== true) {
+    return { pass: 0, fail: 1, lines: ['✗ snrtv 未声明 passChannelIdToAdapter，宿主仍会传 displayName 当 id'] };
+  }
+
+  const doc = makeDocument('陕西卫视');
+  const video = makeElement();
+  video.tagName = 'VIDEO';
+  video.videoWidth = 1920;
+  video.videoHeight = 1080;
+  video.currentSrc = 'http://example.test/live.m3u8';
+  video.currentTime = 12;
+  video.paused = false;
+
+  const clickedTags = [];
+  const items = platform.channels.map(c => {
+    const li = makeElement();
+    li.tagName = 'LI';
+    li.setAttribute('data-num', c.id);
+    const label = makeElement();
+    label.textContent = c.name; // 页面真实文本：新闻资讯 / 都市青春 / 银龄频道 ...
+    li.querySelector = sel => (sel === 'div' ? label : null);
+    li.click = function () { clickedTags.push(this.getAttribute('data-num')); };
+    return li;
+  });
+
+  const videoBox = makeElement();
+  doc.querySelector = sel => {
+    if (/videoBox video|dplayer-video-wrap video|^video$/.test(String(sel))) return video;
+    if (sel === '#videoBox') return videoBox;
+    return null;
+  };
+  doc.querySelectorAll = sel => {
+    if (/btnStream li\[data-num\]/.test(String(sel))) return items;
+    if (String(sel) === 'video') return [video];
+    return [];
+  };
+
+  const made = makeSandbox(platform.namespace, '陕西卫视');
+  const ctx = made.sandbox;
+  ctx.document = doc;
+  const { win } = made;
+  vm.createContext(ctx);
+  const lines = [];
+  let fail = 0, pass = 0;
+  try {
+    vm.runInContext(fs.readFileSync(path.join(ASSETS_DIR, platform.adapter), 'utf8'), ctx, {
+      filename: platform.adapter, timeout: 3000,
+    });
+  } catch (e) {
+    return { pass: 0, fail: 1, lines: [`✗ snrtv 加载异常: ${e.message}`] };
+  }
+
+  const api = win[platform.namespace];
+  const cb = () => {};
+  for (const c of platform.channels) {
+    // 1) 修复后的宿主传法：id 为 manifest 原始 tag
+    clickedTags.length = 0;
+    api.switchTo({ id: c.id, name: c.displayName, displayName: c.displayName }, cb);
+    if (clickedTags[clickedTags.length - 1] !== c.id) {
+      lines.push(`✗ snrtv id 精确换台失败: ${c.displayName} -> ${clickedTags.join(',') || '未点击'}`);
+      fail++;
+    } else {
+      pass++;
+    }
+    // 2) 旧宿主传法：id 也是 displayName，靠适配器前缀兜底
+    clickedTags.length = 0;
+    api.switchTo({ id: c.displayName, name: c.displayName, displayName: c.displayName }, cb);
+    if (clickedTags[clickedTags.length - 1] !== c.id) {
+      lines.push(`✗ snrtv 名称兜底换台失败: ${c.displayName} -> ${clickedTags.join(',') || '未点击'}`);
+      fail++;
+    } else {
+      pass++;
+    }
+  }
+
+  const style = doc.head.children.find(x => x.id === '__tvlive_style__');
+  const css = style ? style.textContent : '';
+  if (css.indexOf('position:fixed') >= 0 && css.indexOf('#videoBox') >= 0 && css.indexOf('.btnBox') >= 0) {
+    pass++;
+  } else {
+    lines.push('✗ snrtv 缺少 TV 全屏布局 CSS（#videoBox / position:fixed / .btnBox）');
+    fail++;
+  }
+
+  if (!fail) lines.push(`✓ snrtv 8 频道换台（id 精确 + 名称兜底）+ 全屏布局均通过`);
+  return { pass, fail, lines };
+}
+
 function run() {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
   const platforms = manifest.platforms.filter(p => p.playMode === 'in-page-switch');
@@ -197,6 +293,11 @@ function run() {
     console.log(`✓ ${p.id.padEnd(10)} ns=${ns.padEnd(9)} [${tag}] [${optional.join(',') || '无可选方法'}]`);
     pass++;
   }
+
+  const snrtv = verifySnrtvChannels(manifest);
+  snrtv.lines.forEach(line => console.log(line));
+  pass += snrtv.pass;
+  fail += snrtv.fail;
 
   console.log(`\n结果：通过 ${pass} / 失败 ${fail}`);
   process.exit(fail ? 1 : 0);

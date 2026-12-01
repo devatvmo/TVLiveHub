@@ -13,6 +13,7 @@ import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
+import org.json.JSONObject
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -288,9 +289,19 @@ private fun ConfigDrivenWebViewSurface(
                         channel.adapterAsset?.let { path ->
                             readAsset(context, path)?.let { script -> view.evaluateJavascript(script, null) }
                         }
-                        val name = channel.name.replace("'", "\\'")
+                        // 陕西等平台的频道条用 data-num/tag 标识，displayName 无法匹配；
+                        // 平台声明 passChannelIdToAdapter 后才传 manifest 原始 channel id。
+                        // 其余平台继续传 name，保持 v4.3 三套脚本的既有入参语义。
+                        val switchId = if (channel.passAdapterKey && !channel.adapterKey.isNullOrBlank()) {
+                            channel.adapterKey!!
+                        } else {
+                            channel.name
+                        }
+                        val nameLiteral = JSONObject.quote(channel.name)
+                        val idLiteral = JSONObject.quote(switchId)
                         view.evaluateJavascript(
-                            "try{${channel.namespace}.setMode('tv');${channel.namespace}.switchTo({name:'$name',id:'$name'},function(){});}catch(e){}",
+                            "try{${channel.namespace}.setMode('tv');" +
+                                "${channel.namespace}.switchTo({name:$nameLiteral,displayName:$nameLiteral,id:$idLiteral},function(){});}catch(e){}",
                             null
                         )
                         view.evaluateJavascript(FIRST_FRAME_PROBE, null)

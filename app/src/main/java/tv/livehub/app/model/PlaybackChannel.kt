@@ -15,6 +15,10 @@ data class PlaybackChannel(
     val enterFullscreenButton: String? = null,
     val namespace: String = "DirectLive",
     val adapterAsset: String? = null,
+    /** manifest 里每个频道的原始 id（如陕西 data-num: star/1/2/...），供适配器精确匹配。 */
+    val adapterKey: String? = null,
+    /** 仅对明确声明的平台把 adapterKey 作为 id 传给 adapter，避免改动 v4.3 老脚本的既有入参语义。 */
+    val passAdapterKey: Boolean = false,
     val backupUrls: List<String> = emptyList(),
     val needLogin: Boolean = false,
     val icon: String? = null,
