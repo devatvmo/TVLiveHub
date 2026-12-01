@@ -16,6 +16,9 @@
 | 云南·红河州广播电视台（红河） | https://www.hh.cn/ynhhzMini/site/tv | 官方 WebView 电视页面 | 待实机验证 | 作为云南省内红河州地方广电资源归入云南；使用用户提供的入口，未确认首帧/声音 |
 | 贵州广播电视台 | https://www.gzstv.com/tv/ch01 | 官方 WebView 频道直播页 | 待实机验证 | 使用用户提供的贵州广电官方直播入口，未确认首帧/声音 |
 | 深圳广播电影电视集团（深圳广电） | https://www.sztv.com.cn/dianshi.shtml?id=7868 | 官方 WebView 电视页面 | 待实机验证 | 使用用户提供的深圳广电官方电视页面，未确认首帧/声音 |
+| 吉林广播电视台（吉祥新闻） | https://www.jlntv.cn/tv?id=104 | 配置驱动 WebView + jlntv 适配器（15 频道） | 待实机验证 | Nuxt + video.js，页内点 .item-wp 换台；省级流带签名，勿写死 URL |
+| 黑龙江广播电视台（东北网） | https://www.dbw.cn/zhibodan/zhibo_dan/hljws/ | 配置驱动 WebView + direct-url（7 频道） | 待实机验证 | 静态页内联 m3u8，自研 vplayer，video 在 #mse |
+| 海南网络广播电视台 | https://www.hnntv.cn/live.html?playType=livePlay&channelId=3&referPage=home | 配置驱动 WebView + hnntv 适配器（7 频道） | 待实机验证 | jQuery + video.js，频道条由 /api/channel 动态渲染 |
 
 ## 核验等级
 1. 官网可访问：仅确认域名/官网可打开。
