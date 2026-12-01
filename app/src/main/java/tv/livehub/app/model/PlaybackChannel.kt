@@ -19,6 +19,8 @@ data class PlaybackChannel(
     val adapterKey: String? = null,
     /** 仅对明确声明的平台把 adapterKey 作为 id 传给 adapter，避免改动 v4.3 老脚本的既有入参语义。 */
     val passAdapterKey: Boolean = false,
+    /** direct-url 平台需要额外隐藏的遮罩/浮层选择器（如山东 #mask），留空则不注入。 */
+    val hideSelectors: String? = null,
     val backupUrls: List<String> = emptyList(),
     val needLogin: Boolean = false,
     val icon: String? = null,

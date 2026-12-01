@@ -244,12 +244,108 @@ function verifyYntvFullscreen(manifest) {
   }
   const style = doc.head.children.find(x => x.id === '__tvlive_style__');
   const css = style ? style.textContent : '';
-  const need = ['position:fixed', '#live-video', '.pindao-main-bottom-le', '.pindao-main-topbox', 'zoom:1'];
+  const need = ['position:fixed', '#live-video', '.pindao-main-bottom-le', '.pindao-main-topbox', 'zoom:1',
+    '#ynws', '.common-box.category', '.pindao-lanm'];
   const missing = need.filter(k => css.indexOf(k) < 0);
   if (missing.length) {
     return { pass: 0, fail: 1, lines: [`✗ yntv 全屏样式缺少: ${missing.join(', ')}`] };
   }
-  return { pass: 1, fail: 0, lines: ['✓ yntv TV 全屏布局样式已注入（频道条仅视觉隐藏）'] };
+  return { pass: 1, fail: 0, lines: ['✓ yntv TV 全屏布局 + 栏目残留区域已隐藏（频道条 DOM 保留）'] };
+}
+
+/** 通用 TV 全屏样式专项：贵州/吉林/山西的适配器必须把播放器祖先链铺满视口。 */
+function verifyTvFullscreenAdapters(manifest) {
+  const cases = [
+    { id: 'gzstv', name: '贵州卫视', styleId: '__tvlive_style__',
+      need: ['#vPlayer', '.videoplayer-wrap', 'position:fixed', '100vw', 'object-fit:contain', '.page-header'],
+      desc: '播放器祖先链铺满 + 页头视觉隐藏' },
+    { id: 'jlntv', name: '吉林卫视', styleId: '__tvlive_style__',
+      need: ['#live-player', '.tv-wp', 'position:fixed', '100vw', 'object-fit:contain', '.list-wp'],
+      desc: '覆盖固定 33rem 尺寸 + 频道列表仅视觉隐藏' },
+    { id: 'sxrtv', name: '山西卫视', styleId: '__tvlive_style_sx__',
+      need: ['#showplayerbox', '._tdp_poster', '._tdp_buffer', 'position:fixed', '100vw', 'object-fit:contain'],
+      desc: '隐藏 tidePlayer 海报/缓冲遮罩（有声音没图像修复）' },
+  ];
+  const lines = [];
+  let pass = 0, fail = 0;
+  for (const c of cases) {
+    const platform = manifest.platforms.find(p => p.id === c.id);
+    if (!platform) { lines.push(`✗ ${c.id} 平台配置缺失`); fail++; continue; }
+    const doc = makeDocument(c.name);
+    const video = makeElement();
+    video.tagName = 'VIDEO';
+    doc.querySelector = sel => (/video/i.test(String(sel)) ? video : null);
+    doc.querySelectorAll = sel => (String(sel) === 'video' ? [video] : []);
+    const made = makeSandbox(platform.namespace, c.name);
+    const ctx = made.sandbox;
+    ctx.document = doc;
+    vm.createContext(ctx);
+    try {
+      vm.runInContext(fs.readFileSync(path.join(ASSETS_DIR, platform.adapter), 'utf8'), ctx, {
+        filename: platform.adapter, timeout: 3000,
+      });
+    } catch (e) { lines.push(`✗ ${c.id} 加载异常: ${e.message}`); fail++; continue; }
+    const style = doc.head.children.find(x => x.id === c.styleId);
+    const css = style ? style.textContent : '';
+    const missing = c.need.filter(k => css.indexOf(k) < 0);
+    if (missing.length) { lines.push(`✗ ${c.id} TV 样式缺少: ${missing.join(', ')}`); fail++; }
+    else { lines.push(`✓ ${c.id} ${c.desc}`); pass++; }
+  }
+  return { pass, fail, lines };
+}
+
+/** 山东 direct-url 专项：模板必须按 hideSelectors 配置隐藏页面黑遮罩（#mask），否则有声音没图像。 */
+function verifyDirectUrlOverlayHiding(manifest) {
+  const platform = manifest.platforms.find(p => p.id === 'sdtv');
+  if (!platform) return { pass: 0, fail: 1, lines: ['✗ sdtv 平台配置缺失'] };
+  let pass = 0, fail = 0;
+  const lines = [];
+  if (!platform.hideSelectors || platform.hideSelectors.indexOf('#mask') < 0) {
+    lines.push('✗ sdtv manifest 未配置 hideSelectors: #mask'); fail++;
+  } else { lines.push('✓ sdtv manifest 已配置 hideSelectors: #mask'); pass++; }
+
+  // 按宿主 fillDirectTemplate 的规则替换占位符，再在 mock DOM 里执行模板
+  const mask = makeElement();
+  mask.id = 'mask';
+  const video = makeElement();
+  video.tagName = 'VIDEO';
+  const doc = makeDocument('山东卫视');
+  doc.querySelectorAll = sel => {
+    if (String(sel) === '#mask') return [mask];
+    if (String(sel) === 'video') return [video];
+    return [];
+  };
+  doc.querySelector = sel => {
+    if (String(sel) === '#player-id') return video;
+    return null;
+  };
+  const made = makeSandbox('SdLive', '山东卫视');
+  const ctx = made.sandbox;
+  ctx.document = doc;
+  let tpl = fs.readFileSync(path.join(ASSETS_DIR, 'templates/direct-url.template.js'), 'utf8');
+  const hideJson = '[' + (platform.hideSelectors || '').split(',')
+    .map(x => x.trim()).filter(Boolean).map(x => JSON.stringify(x)).join(',') + ']';
+  // 宿主 Kotlin 的 String.replace 是全局替换，mock 这里也必须 split/join 全局替换，
+  // 否则注释里重复出现的占位符会残留导致语法错误（假阴性）。
+  const repl = (s, token, value) => s.split(token).join(value);
+  // selector / namespace 在模板里已被单引号包裹，宿主填裸字符串（Kotlin 直接 .replace 原值）。
+  tpl = repl(tpl, '%selector%', String(platform.selector || 'video').replace(/'/g, "\\'"));
+  tpl = repl(tpl, '%enter_fullscreen_button%', 'null');
+  tpl = repl(tpl, '%playing_check_enabled%', 'true');
+  tpl = repl(tpl, '%namespace%', String(platform.namespace).replace(/'/g, "\\'"));
+  tpl = repl(tpl, '%hide_selectors%', hideJson);
+  vm.createContext(ctx);
+  try {
+    vm.runInContext(tpl, ctx, { filename: 'direct-url.template.js', timeout: 3000 });
+  } catch (e) { lines.push(`✗ direct-url 模板执行异常: ${e.message}`); fail++; return { pass, fail, lines }; }
+  // loop(0) 在加载时立即执行，应已调用 hideOverlays
+  if (mask.style.display === 'none') { lines.push('✓ direct-url 模板已隐藏 #mask 黑遮罩'); pass++; }
+  else { lines.push('✗ direct-url 模板未隐藏 #mask 黑遮罩'); fail++; }
+  // 占位符必须全部替换，不能残留 %
+  if (tpl.indexOf('%hide_selectors%') >= 0 || tpl.indexOf('%selector%') >= 0) {
+    lines.push('✗ direct-url 模板占位符未替换干净'); fail++;
+  } else { lines.push('✓ direct-url 模板占位符全部替换'); pass++; }
+  return { pass, fail, lines };
 }
 
 /** 央视频专项：已有独立省级平台的 15 家卫视不得从央视频源切换/显示，其余卫视保留并按省级排名排序。 */
@@ -443,6 +539,16 @@ function run() {
   cctv.lines.forEach(line => console.log(line));
   pass += cctv.pass;
   fail += cctv.fail;
+
+  const tvfs = verifyTvFullscreenAdapters(manifest);
+  tvfs.lines.forEach(line => console.log(line));
+  pass += tvfs.pass;
+  fail += tvfs.fail;
+
+  const direct = verifyDirectUrlOverlayHiding(manifest);
+  direct.lines.forEach(line => console.log(line));
+  pass += direct.pass;
+  fail += direct.fail;
 
   console.log(`\n结果：通过 ${pass} / 失败 ${fail}`);
   process.exit(fail ? 1 : 0);

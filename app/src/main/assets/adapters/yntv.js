@@ -66,14 +66,15 @@
           'html,body.tvlive-tv-mode{margin:0!important;padding:0!important;width:100%!important;' +
             'height:100%!important;overflow:hidden!important;background:#000!important;zoom:1!important;}' +
           'body.tvlive-tv-mode .header,body.tvlive-tv-mode .footer,' +
-            'body.tvlive-tv-mode .pindao-main-topbox,body.tvlive-tv-mode .pindao-main-bottom-ri{' +
-            'display:none!important;}' +
+            'body.tvlive-tv-mode .pindao-main-topbox,body.tvlive-tv-mode .pindao-main-bottom-ri,' +
+            'body.tvlive-tv-mode .pindao-lanm,body.tvlive-tv-mode .common-box.category,' +
+            'body.tvlive-tv-mode #ynws{display:none!important;}' +
           'body.tvlive-tv-mode .pindao-main-box,body.tvlive-tv-mode .pindao-main-bottom,' +
             'body.tvlive-tv-mode .pindao-main-bottom-le{position:fixed!important;' +
             'inset:0!important;top:0!important;left:0!important;right:0!important;bottom:0!important;' +
             'width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;' +
             'margin:0!important;padding:0!important;overflow:hidden!important;background:#000!important;' +
-            'box-sizing:border-box!important;float:none!important;}' +
+            'box-sizing:border-box!important;float:none!important;z-index:10!important;}' +
           'body.tvlive-tv-mode #live-video,body.tvlive-tv-mode .video-js,' +
             'body.tvlive-tv-mode .vjs-tech{position:absolute!important;inset:0!important;' +
             'top:0!important;left:0!important;width:100%!important;height:100%!important;' +

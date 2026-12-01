@@ -62,8 +62,29 @@
         var st = document.createElement('style');
         st.id = '__tvlive_style__';
         st.textContent =
-          'body.tvlive-tv-mode{overflow:hidden;background:#000;}' +
-          'body.tvlive-tv-mode #vPlayer{background:#000;}' +
+          'html,body.tvlive-tv-mode{margin:0!important;padding:0!important;width:100%!important;' +
+            'height:100%!important;overflow:hidden!important;background:#000!important;}' +
+          // 只隐藏播放器兄弟节点（页头/节目名/二维码/页脚），DOM 保留供换台
+          'body.tvlive-tv-mode .page-header,body.tvlive-tv-mode .video-attr,' +
+            'body.tvlive-tv-mode .djnews,body.tvlive-tv-mode .footer{' +
+            'display:none!important;}' +
+          // 播放器祖先链固定铺满视口，绝不 display:none
+          'body.tvlive-tv-mode #__nuxt,body.tvlive-tv-mode #__layout,' +
+            'body.tvlive-tv-mode .container-view,body.tvlive-tv-mode .live-main-wrap,' +
+            'body.tvlive-tv-mode .main-row,body.tvlive-tv-mode .videoplayer-wrap{' +
+            'position:fixed!important;inset:0!important;top:0!important;left:0!important;' +
+            'right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;' +
+            'max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;' +
+            'overflow:hidden!important;background:#000!important;box-sizing:border-box!important;' +
+            'float:none!important;z-index:10!important;}' +
+          'body.tvlive-tv-mode .videoplayer-wrap>div{position:absolute!important;inset:0!important;' +
+            'width:100%!important;height:100%!important;padding:0!important;}' +
+          'body.tvlive-tv-mode #vPlayer,body.tvlive-tv-mode .video-js,' +
+            'body.tvlive-tv-mode .vjs-tech{position:absolute!important;inset:0!important;' +
+            'top:0!important;left:0!important;width:100%!important;height:100%!important;' +
+            'padding-top:0!important;max-width:none!important;max-height:none!important;' +
+            'background:#000!important;}' +
+          'body.tvlive-tv-mode video{object-fit:contain!important;}' +
           'body.tvlive-tv-mode .vjs-big-play-button{display:none!important;}';
         (document.head || document.documentElement).appendChild(st);
       }

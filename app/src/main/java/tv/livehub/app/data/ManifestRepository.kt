@@ -30,6 +30,7 @@ class ManifestRepository(context: Context) {
                 // 陕西等页面用 data-num/tag 标识频道时，displayName 无法精确匹配；
                 // 平台显式声明后才把 manifest 的原始 channel id 传给 adapter。
                 val passAdapterKey = platform.optBoolean("passChannelIdToAdapter", false)
+                val hideSelectors = platform.optString("hideSelectors").ifBlank { null }
                 val province = platform.optString("name", platform.optString("id"))
                 val channels = platform.optJSONArray("channels") ?: continue
                 for (j in 0 until channels.length()) {
@@ -59,6 +60,7 @@ class ManifestRepository(context: Context) {
                             adapterAsset = adapter,
                             adapterKey = channelKey.ifBlank { null },
                             passAdapterKey = passAdapterKey,
+                            hideSelectors = hideSelectors,
                             backupUrls = backups
                         )
                     )

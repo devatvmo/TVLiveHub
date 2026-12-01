@@ -62,12 +62,31 @@
         var st = document.createElement('style');
         st.id = '__tvlive_style_sx__';
         st.textContent =
-          'body.tvlive-tv-mode{overflow:hidden;background:#000;}' +
-          'body.tvlive-tv-mode #showplayerbox{background:#000;}' +
-          'body.tvlive-tv-mode #showplayerbox video{background:#000;}' +
-          'body.tvlive-tv-mode .txp_video_mask,' +
-          'body.tvlive-tv-mode .tdp-shade,' +
-          'body.tvlive-tv-mode .vjs-big-play-button{display:none!important;}';
+          'html,body.tvlive-tv-mode{margin:0!important;padding:0!important;width:100%!important;' +
+            'height:100%!important;overflow:hidden!important;background:#000!important;}' +
+          // tidePlayer 在 video 上层叠了 _tdp_poster 海报/_tdp_buffer 缓冲/_tdp_txttips 等，
+          // 海报层 toggle(!j) 常驻时会盖住画面 → 有声音没图像。全部视觉隐藏，保留 DOM。
+          'body.tvlive-tv-mode ._tdp_poster,body.tvlive-tv-mode ._tdp_buffer,' +
+            'body.tvlive-tv-mode ._tdp_txttips,body.tvlive-tv-mode ._tdp_awave,' +
+            'body.tvlive-tv-mode ._tdp_abp,body.tvlive-tv-mode ._tdp_control,' +
+            'body.tvlive-tv-mode ._tdp_ctrllayer,body.tvlive-tv-mode ._tdp_logo,' +
+            'body.tvlive-tv-mode .txp_video_mask,body.tvlive-tv-mode .tdp-shade,' +
+            'body.tvlive-tv-mode .vjs-big-play-button{display:none!important;}' +
+          // 播放器祖先链铺满视口；#player 原 CSS 写死 792×630
+          'body.tvlive-tv-mode .player-contanier,body.tvlive-tv-mode .player-inner,' +
+            'body.tvlive-tv-mode #player,body.tvlive-tv-mode #showplayerbox{' +
+            'position:fixed!important;inset:0!important;top:0!important;left:0!important;' +
+            'right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;' +
+            'max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;' +
+            'overflow:hidden!important;background:#000!important;box-sizing:border-box!important;' +
+            'float:none!important;z-index:10!important;}' +
+          'body.tvlive-tv-mode #showplayerbox ._tdp_box,' +
+            'body.tvlive-tv-mode #showplayerbox ._tdp_vbox{' +
+            'position:absolute!important;inset:0!important;width:100%!important;height:100%!important;' +
+            'padding:0!important;}' +
+          'body.tvlive-tv-mode #showplayerbox video{' +
+            'position:absolute!important;inset:0!important;width:100%!important;height:100%!important;' +
+            'object-fit:contain!important;background:#000!important;}';
         (document.head || document.documentElement).appendChild(st);
       }
       // 静音钩子：换台瞬间由宿主调 mute(true)，首帧后 mute(false)

@@ -187,6 +187,12 @@ private fun fillDirectTemplate(
     .replace("%enter_fullscreen_button%", channel.enterFullscreenButton ?: "null")
     .replace("%playing_check_enabled%", "true")
     .replace("%namespace%", channel.namespace)
+    .replace("%hide_selectors%", channel.hideSelectors
+        ?.split(",")
+        ?.map { it.trim() }
+        ?.filter { it.isNotBlank() }
+        ?.joinToString(",", "[", "]") { JSONObject.quote(it) }
+        ?: "[]")
 
 @Composable
 private fun ConfigDrivenWebViewSurface(

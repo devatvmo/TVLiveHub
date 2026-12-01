@@ -32,12 +32,16 @@
   var ENTER_BTN = '%enter_fullscreen_button%';
   var PLAYING_CHECK = %playing_check_enabled%;
   var NS = '%namespace%';
+  // 平台可选的遮罩/浮层选择器（如山东 #mask），由 manifest.hideSelectors 注入 JSON 数组字面量。
+  var HIDE_SELECTORS = %hide_selectors%;
 
   if (typeof window.main !== 'object' || window.main === null) {
     console.error('[DirectLive] window.main bridge missing. Host must addJavascriptInterface(..., "main").');
     return;
   }
-  if (SELECTOR === '%selector%' || SELECTOR === 'null') {
+  // 不用再判断字面量 '%selector%'——宿主全局替换后该字面量会变成真实 selector，
+  // 反而把正常配置误判为未配置。只判断空/占位残留即可。
+  if (!SELECTOR || SELECTOR === 'null' || SELECTOR.charAt(0) === '%') {
     console.error('[DirectLive] selector not configured.');
     return;
   }
@@ -69,8 +73,23 @@
     }
   }
 
+  /* 隐藏平台页面的黑遮罩/浮层（如山东 #mask opacity:.9 z-index:100 盖住视频 → 有声音没图像）。
+   * 只在 manifest 显式声明 hideSelectors 时生效；每次 loop 重扫都执行，覆盖脚本延迟创建。 */
+  function hideOverlays() {
+    if (!HIDE_SELECTORS || !HIDE_SELECTORS.length) return;
+    for (var i = 0; i < HIDE_SELECTORS.length; i++) {
+      try {
+        var nodes = document.querySelectorAll(HIDE_SELECTORS[i]);
+        for (var j = 0; j < nodes.length; j++) {
+          nodes[j].style.setProperty('display', 'none', 'important');
+        }
+      } catch (e) {}
+    }
+  }
+
   function setup(v) {
     if (v.__directLiveSetup) return;
+    hideOverlays();
     if (document.fullscreenElement) {
       try { document.exitFullscreen(); } catch (e) {}
     }
@@ -90,7 +109,7 @@
   }
 
   function enterFullscreen() {
-    if (ENTER_BTN && ENTER_BTN !== 'null' && ENTER_BTN !== '%enter_fullscreen_button%') {
+    if (ENTER_BTN && ENTER_BTN !== 'null' && ENTER_BTN.charAt(0) !== '%') {
       var btn = document.querySelector(ENTER_BTN);
       if (btn) { btn.click(); return; }
     }
@@ -99,6 +118,7 @@
   }
 
   function loop(counter) {
+    hideOverlays(); // 遮罩可能是页面脚本延迟插入的，持续清理
     if (!video || !document.documentElement.contains(video)) {
       video = null;
       state.ready = false;

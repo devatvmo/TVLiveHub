@@ -143,6 +143,8 @@
       "selector": "#player-id",
       "enterFullscreenButton": null,
       "playingCheckEnabled": true,
+      "hideSelectors": "#mask",
+      "_hideSelectors_comment": "齐鲁网直播页自带 #mask（opacity:.9 z-index:100）黑遮罩盖住 TCPlayer 画面，导致有声音没图像；模板持续隐藏它。",
       "channels": [
         { "id": "sdtv", "name": "山东卫视", "displayName": "山东卫视", "urls": ["https://v.iqilu.com/live/sdtv/"] },
         { "id": "ggpd", "name": "新闻频道", "displayName": "山东新闻", "urls": ["https://v.iqilu.com/live/ggpd/"] },

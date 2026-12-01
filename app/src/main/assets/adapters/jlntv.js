@@ -66,8 +66,29 @@
         var st = document.createElement('style');
         st.id = '__tvlive_style__';
         st.textContent =
-          'body.tvlive-tv-mode{overflow:hidden;background:#000;}' +
-          'body.tvlive-tv-mode #live-player{background:#000;}' +
+          'html,body.tvlive-tv-mode{margin:0!important;padding:0!important;width:100%!important;' +
+            'height:100%!important;overflow:hidden!important;background:#000!important;}' +
+          // 只隐藏播放器兄弟节点（频道列表/面包屑/页脚），列表 DOM 保留供 el.click 换台
+          'body.tvlive-tv-mode .list-wp,body.tvlive-tv-mode .t-breadcrumb,' +
+            'body.tvlive-tv-mode .xb-video-poster{display:none!important;}' +
+          // 播放器祖先链固定铺满视口，绝不 display:none
+          'body.tvlive-tv-mode .tv-wp,body.tvlive-tv-mode .player-wp,' +
+            'body.tvlive-tv-mode .player-content-wp,body.tvlive-tv-mode #live-player{' +
+            'position:fixed!important;inset:0!important;top:0!important;left:0!important;' +
+            'right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;' +
+            'max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;' +
+            'overflow:hidden!important;background:#000!important;box-sizing:border-box!important;' +
+            'float:none!important;z-index:10!important;}' +
+          // 覆盖 video.js 内联的 33.125rem × 58.75rem 固定尺寸
+          'body.tvlive-tv-mode #live-player>div{' +
+            'position:absolute!important;inset:0!important;width:100%!important;height:100%!important;' +
+            'max-width:none!important;max-height:none!important;}' +
+          'body.tvlive-tv-mode #live-player video,body.tvlive-tv-mode #live-player .video-js,' +
+            'body.tvlive-tv-mode #live-player .vjs-tech{position:absolute!important;inset:0!important;' +
+            'top:0!important;left:0!important;width:100%!important;height:100%!important;' +
+            'padding-top:0!important;max-width:none!important;max-height:none!important;' +
+            'background:#000!important;}' +
+          'body.tvlive-tv-mode #live-player video{object-fit:contain!important;}' +
           'body.tvlive-tv-mode .vjs-big-play-button{display:none!important;}';
         (document.head || document.documentElement).appendChild(st);
       }

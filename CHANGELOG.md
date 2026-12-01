@@ -1,3 +1,12 @@
+## [0.3.0-alpha.13.2] - 2026-12-01
+### Fixed
+- 云南：隐藏全屏后残留的栏目推荐区（#ynws 等），播放器层级置顶。
+- 贵州/吉林：补齐 TV 全屏布局；吉林覆盖 video.js 固定 33rem 尺寸，频道列表仅视觉隐藏。
+- 山西：修正 tidePlayer 遮罩选择器（原 `.txp_video_mask/.tdp-shade` 与真实 `_tdp_*` 不符），隐藏海报/缓冲层，修复有声音没图像。
+- 山东：齐鲁网 #mask 黑遮罩盖住 TCPlayer → manifest 新增 hideSelectors 配置，模板持续隐藏；顺带修复 direct-url 模板占位符全局替换后防呆判断误触发 return 的历史 bug。
+### Validation
+- `tools/verify_adapters.js` 新增云南/贵州/吉林/山西/山东专项；总计 62 项通过 / 0 失败。真实编译交 GitHub Actions。
+
 ## [0.3.0-alpha.13] - 2026-12-01
 ### Fixed
 - 陕西：修复换台落到默认陕西卫视；补齐 TV 模式全屏布局。（`021144c`）
