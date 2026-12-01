@@ -198,7 +198,7 @@ private fun ConfigDrivenWebViewSurface(
     val customView = remember(channel.id) { mutableStateOf<View?>(null) }
     val customViewCallback = remember(channel.id) { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
     val allowedHosts = remember {
-        listOf("cctv.com", "cntv.cn", "yangshipin.cn", "nmtv.cn", "btime.com", "btv.com.cn", "cztv.com", "gdtv.cn", "sztv.com.cn", "yntv.cn", "gzstv.com", "iqilu.com")
+        listOf("cctv.com", "cntv.cn", "yangshipin.cn", "nmtv.cn", "btime.com", "btv.com.cn", "cztv.com", "gdtv.cn", "sztv.com.cn", "yntv.cn", "gzstv.com", "iqilu.com", "fjtv.net", "sxrtv.com")
     }
 
     val webView = remember(channel.id) {
@@ -363,7 +363,7 @@ private fun OfficialWebViewSurface(
     val customFullscreenView = remember(url) { mutableStateOf<View?>(null) }
     val customFullscreenCallback = remember(url) { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
     val allowedHosts = remember {
-        listOf("cctv.com", "cntv.cn", "yangshipin.cn", "nmtv.cn", "cztv.com", "btv.com.cn", "btime.com", "gdtv.cn", "sztv.com.cn", "yntv.cn", "gzstv.com", "iqilu.com")
+        listOf("cctv.com", "cntv.cn", "yangshipin.cn", "nmtv.cn", "cztv.com", "btv.com.cn", "btime.com", "gdtv.cn", "sztv.com.cn", "yntv.cn", "gzstv.com", "iqilu.com", "fjtv.net", "sxrtv.com")
     }
 
     val webView = remember(url) {

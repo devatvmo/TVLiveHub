@@ -158,6 +158,51 @@
       "options": { "muteOnSwitch": true, "waitMs": 1200, "clearBeforeLoad": true }
     },
     {
+      "id": "fjtv",
+      "name": "福建广播影视集团",
+      "playMode": "direct-url",
+      "homeUrl": "https://live.fjtv.net/zhpd/",
+      "matchHosts": ["fjtv.net"],
+      "adapter": "adapters/direct-url.template.js",
+      "namespace": "FjLive",
+      "icon": "https://www.fjtv.net/favicon.ico",
+      "needLogin": false,
+      "selector": "#m2o_player video",
+      "enterFullscreenButton": null,
+      "playingCheckEnabled": true,
+      "channels": [
+        { "id": "zhpd", "name": "综合频道", "displayName": "福建综合", "urls": ["https://live.fjtv.net/zhpd/"] },
+        { "id": "setv", "name": "东南卫视", "displayName": "东南卫视", "urls": ["https://live.fjtv.net/setv/"] },
+        { "id": "xwpd", "name": "新闻频道", "displayName": "福建新闻", "urls": ["https://live.fjtv.net/xwpd/"] },
+        { "id": "dspd", "name": "文旅.体育频道", "displayName": "文旅体育", "urls": ["https://live.fjtv.net/dspd/"] },
+        { "id": "sepd", "name": "少儿频道", "displayName": "福建少儿", "urls": ["https://live.fjtv.net/sepd/"] },
+        { "id": "hxtv", "name": "海峡卫视", "displayName": "海峡卫视", "urls": ["https://live.fjtv.net/hxtv/"] }
+      ],
+      "_comment_channels": "direct-url 模式：每频道独立播放页，阿里云 Aliplayer 4.x（内嵌 Hls.js 151 处）+ HLS，video 选择器 #m2o_player video。6 个频道来自直播页频道栏实测链接。免登录。换台整页重载即可，静音靠 about:blank 清场 + 宿主兜底。注意 m3u8 由页面调 /m2o/channel/channel_info.php 带 m2o_request_sign 签名头获取，video 元素在 AJAX 返回后才生成，薄模板每秒重扫会等到它出现。",
+      "options": { "muteOnSwitch": true, "waitMs": 1200, "clearBeforeLoad": true }
+    },
+    {
+      "id": "sxrtv",
+      "name": "山西广播电视台",
+      "playMode": "in-page-switch",
+      "homeUrl": "https://www.sxrtv.com/tv/index.shtml",
+      "matchHosts": ["sxrtv.com"],
+      "adapter": "adapters/sxrtv.js",
+      "namespace": "SXLive",
+      "icon": "https://www.sxrtv.com/favicon.ico",
+      "needLogin": false,
+      "channels": [
+        { "id": "SXTV1", "name": "山西卫视", "displayName": "山西卫视" },
+        { "id": "SXTV2", "name": "黄河电视台", "displayName": "黄河电视台" },
+        { "id": "SXTV3", "name": "山西经济与科技", "displayName": "山西经济与科技" },
+        { "id": "SXTV4", "name": "山西影视", "displayName": "山西影视" },
+        { "id": "SXTV5", "name": "山西社会与法治", "displayName": "山西社会与法治" },
+        { "id": "SXTV6", "name": "山西文体生活", "displayName": "山西文体生活" }
+      ],
+      "_comment_channels": "6 个 type=1 有效频道（页面 16 个 li 中其余在 HTML 注释里）。换台点 #channelstab .channel-item → liveList.selectChannel → tplayer.destroy()+重建。腾讯 tidePlayer 内置 HLS，video #showplayerbox video / video[id^=hv_]。流带 md5 签名+m3u8s 自定义协议，须页面自己算，clearBeforeLoad 设 false。免登录。",
+      "options": { "muteOnSwitch": true, "waitMs": 1200, "clearBeforeLoad": false }
+    },
+    {
       "id": "example-direct",
       "name": "示例卫视（direct-url 模板）",
       "playMode": "direct-url",
