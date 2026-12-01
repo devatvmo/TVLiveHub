@@ -40,6 +40,13 @@ import tv.livehub.app.model.PlaybackChannel
 import tv.livehub.app.model.PlaybackType
 
 /**
+ * 全站仅提供 HTTP（HTTPS 握手失败）的官方直播域名白名单。
+ * 仅这些 host 允许 http scheme 主框架加载；其余平台仍强制 https。
+ * 目前只有陕西 snrtv.com / cnwest.com（live.snrtv.com、res.cnwest.com、radio.snrtv.com）。
+ */
+private val HTTP_ONLY_HOSTS = listOf("snrtv.com", "cnwest.com")
+
+/**
  * A single active playback surface is mounted by the TV screen.
  * The caller keys this composable by channel ID so the previous engine is disposed
  * before the next channel is mounted.
@@ -198,7 +205,7 @@ private fun ConfigDrivenWebViewSurface(
     val customView = remember(channel.id) { mutableStateOf<View?>(null) }
     val customViewCallback = remember(channel.id) { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
     val allowedHosts = remember {
-        listOf("cctv.com", "cntv.cn", "yangshipin.cn", "nmtv.cn", "btime.com", "btv.com.cn", "cztv.com", "gdtv.cn", "sztv.com.cn", "yntv.cn", "gzstv.com", "iqilu.com", "fjtv.net", "sxrtv.com", "jlntv.cn", "dbw.cn", "hljtv.com", "hnntv.cn")
+        listOf("cctv.com", "cntv.cn", "yangshipin.cn", "nmtv.cn", "btime.com", "btv.com.cn", "cztv.com", "gdtv.cn", "sztv.com.cn", "yntv.cn", "gzstv.com", "iqilu.com", "fjtv.net", "sxrtv.com", "jlntv.cn", "dbw.cn", "hljtv.com", "hnntv.cn", "hbtv.com.cn", "cjyun.org.cn", "alicdn.com", "snrtv.com", "cnwest.com", "gstv.com.cn", "xjtvs.com.cn", "nxtv.com.cn", "ningxiahuangheyun.com", "nxhhy.cn")
     }
 
     val webView = remember(channel.id) {
@@ -259,7 +266,10 @@ private fun ConfigDrivenWebViewSurface(
                     val uri = request.url
                     val host = uri.host?.lowercase().orEmpty()
                     val officialHost = allowedHosts.any { host == it || host.endsWith(".$it") }
-                    return uri.scheme != "https" || !officialHost
+                    val httpOnlyAllowed = uri.scheme == "http" &&
+                        HTTP_ONLY_HOSTS.any { host == it || host.endsWith(".$it") }
+                    val schemeOk = uri.scheme == "https" || httpOnlyAllowed
+                    return !schemeOk || !officialHost
                 }
                 override fun onPageStarted(view: WebView, pageUrl: String?, favicon: android.graphics.Bitmap?) {
                     loading = true
@@ -363,7 +373,7 @@ private fun OfficialWebViewSurface(
     val customFullscreenView = remember(url) { mutableStateOf<View?>(null) }
     val customFullscreenCallback = remember(url) { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
     val allowedHosts = remember {
-        listOf("cctv.com", "cntv.cn", "yangshipin.cn", "nmtv.cn", "cztv.com", "btv.com.cn", "btime.com", "gdtv.cn", "sztv.com.cn", "yntv.cn", "gzstv.com", "iqilu.com", "fjtv.net", "sxrtv.com", "jlntv.cn", "dbw.cn", "hljtv.com", "hnntv.cn")
+        listOf("cctv.com", "cntv.cn", "yangshipin.cn", "nmtv.cn", "cztv.com", "btv.com.cn", "btime.com", "gdtv.cn", "sztv.com.cn", "yntv.cn", "gzstv.com", "iqilu.com", "fjtv.net", "sxrtv.com", "jlntv.cn", "dbw.cn", "hljtv.com", "hnntv.cn", "hbtv.com.cn", "cjyun.org.cn", "alicdn.com", "snrtv.com", "cnwest.com", "gstv.com.cn", "xjtvs.com.cn", "nxtv.com.cn", "ningxiahuangheyun.com", "nxhhy.cn")
     }
 
     val webView = remember(url) {
@@ -376,7 +386,8 @@ private fun OfficialWebViewSurface(
             settings.mediaPlaybackRequiresUserGesture = false
             settings.allowFileAccess = false
             settings.allowContentAccess = false
-            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            // 陕西全站 HTTP（live.snrtv.com 等），需允许混合内容；其余平台仍走 https。
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             settings.safeBrowsingEnabled = true
             addJavascriptInterface(FirstFrameBridge { frameCallback() }, "TVLiveBridge")
 
@@ -416,7 +427,10 @@ private fun OfficialWebViewSurface(
                     val uri = request.url
                     val host = uri.host?.lowercase().orEmpty()
                     val officialHost = allowedHosts.any { host == it || host.endsWith(".$it") }
-                    return uri.scheme != "https" || !officialHost
+                    val httpOnlyAllowed = uri.scheme == "http" &&
+                        HTTP_ONLY_HOSTS.any { host == it || host.endsWith(".$it") }
+                    val schemeOk = uri.scheme == "https" || httpOnlyAllowed
+                    return !schemeOk || !officialHost
                 }
 
                 override fun onPageStarted(view: WebView, pageUrl: String?, favicon: android.graphics.Bitmap?) {

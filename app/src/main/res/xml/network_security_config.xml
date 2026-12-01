@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  仅对全站不支持 HTTPS 的官方直播域名放行明文 HTTP。
+  陕西网络广播电视台：live.snrtv.com / www.snrtv.com / res.cnwest.com / radio.snrtv.com
+  实测这些域名的 HTTPS 全部 TLS 握手失败，只能用 HTTP。
+  其余域名保持系统默认（禁止明文），避免全局开放带来安全风险。
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">snrtv.com</domain>
+        <domain includeSubdomains="true">cnwest.com</domain>
+    </domain-config>
+</network-security-config>

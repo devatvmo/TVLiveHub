@@ -19,6 +19,11 @@
 | 吉林广播电视台（吉祥新闻） | https://www.jlntv.cn/tv?id=104 | 配置驱动 WebView + jlntv 适配器（15 频道） | 待实机验证 | Nuxt + video.js，页内点 .item-wp 换台；省级流带签名，勿写死 URL |
 | 黑龙江广播电视台（东北网） | https://www.dbw.cn/zhibodan/zhibo_dan/hljws/ | 配置驱动 WebView + direct-url（7 频道） | 待实机验证 | 静态页内联 m3u8，自研 vplayer，video 在 #mse |
 | 海南网络广播电视台 | https://www.hnntv.cn/live.html?playType=livePlay&channelId=3&referPage=home | 配置驱动 WebView + hnntv 适配器（7 频道） | 待实机验证 | jQuery + video.js，频道条由 /api/channel 动态渲染 |
+| 湖北广播电视台（长江云） | https://news.hbtv.com.cn/app/tv/433 | 配置驱动 WebView + direct-url（6 频道） | 待实机验证 | Aliplayer 2.8.1，auth_key 30 分钟有效，整页重载重签；服务端下发 client-id Cookie |
+| 陕西网络广播电视台 | http://live.snrtv.com/ | 配置驱动 WebView + snrtv 适配器（8 频道） | 待实机验证 | DPlayer + hls.js，全站 HTTP-only（已加 network_security_config 放行）；流 AES 混淆，勿写死 |
+| 甘肃广播电视台（丝路明珠网） | https://www.gstv.com.cn/#/tv | 配置驱动 WebView + gstv 适配器（6 频道） | 待实机验证 | Vite + Vue3 + PureHlsPlayer，API 取频道，静态 m3u8 直链 |
+| 新疆广播电视台（丝路视听） | https://xjtvs.com.cn/column/tv/434 | 配置驱动 WebView + xjtvs 适配器（6 频道） | 待实机验证 | Nuxt + DPlayer，频道 API 带 POW 签名，频道条 .chnnel-item |
+| 宁夏网络广播电视台 | https://www.nxtv.com.cn/19/19kds/dsp/ | 配置驱动 WebView + nxtv 适配器（3 频道） | 待实机验证 | jQuery + CmcPlayer + hls.js，静态 m3u8 直链，换台有探测延迟 |
 
 ## 核验等级
 1. 官网可访问：仅确认域名/官网可打开。

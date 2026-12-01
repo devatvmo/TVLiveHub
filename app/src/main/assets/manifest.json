@@ -280,6 +280,113 @@
       "options": { "muteOnSwitch": true, "waitMs": 1200, "clearBeforeLoad": false }
     },
     {
+      "id": "hbtv",
+      "name": "湖北广播电视台（长江云）",
+      "playMode": "direct-url",
+      "homeUrl": "https://news.hbtv.com.cn/app/tv/433",
+      "matchHosts": ["hbtv.com.cn", "cjyun.org.cn"],
+      "adapter": "adapters/direct-url.template.js",
+      "namespace": "HbLive",
+      "icon": "https://news.hbtv.com.cn/favicon.ico",
+      "needLogin": false,
+      "selector": "#player-con video",
+      "enterFullscreenButton": null,
+      "playingCheckEnabled": true,
+      "channels": [
+        { "id": "431", "name": "湖北卫视", "displayName": "湖北卫视", "urls": ["https://news.hbtv.com.cn/app/tv/431"] },
+        { "id": "432", "name": "湖北经视", "displayName": "湖北经视", "urls": ["https://news.hbtv.com.cn/app/tv/432"] },
+        { "id": "433", "name": "湖北综合", "displayName": "湖北综合", "urls": ["https://news.hbtv.com.cn/app/tv/433"] },
+        { "id": "435", "name": "湖北影视", "displayName": "湖北影视", "urls": ["https://news.hbtv.com.cn/app/tv/435"] },
+        { "id": "437", "name": "湖北教育", "displayName": "湖北教育", "urls": ["https://news.hbtv.com.cn/app/tv/437"] },
+        { "id": "438", "name": "湖北垄上", "displayName": "湖北垄上", "urls": ["https://news.hbtv.com.cn/app/tv/438"] }
+      ],
+      "_comment_channels": "direct-url 模式：每频道一个独立 SSR 页 /app/tv/<id>，6 频道来自页面 .bill-list a.row 实测（434 公共·新闻在源码中已注释，不在频道条）。播放器 Aliplayer 2.8.1（阿里云 prismplayer），容器 #player-con，重建 video。流地址 new-hbtv/*.m3u8 内联在 Vue liveList，但 auth_key 有效期仅约 30 分钟（实测 1796102122=2026-12-01 13:15），写死必失效，故换台走整页重载让服务端重签。页面 mounted 先 GET /ajax/get_cdn_leech?url=...&client-id=<cookie> 拿到追加 extrakey/aalook 的真实流后才 initPlayer；HTTP 响应自动下发 client-id/aa-look/client-token Cookie，WebView 正常保存即可。免登录。selector=#player-con video；换台 about:blank 清场 + 宿主静音兜底。",
+      "options": { "muteOnSwitch": true, "waitMs": 1200, "clearBeforeLoad": true }
+    },
+    {
+      "id": "snrtv",
+      "name": "陕西广播电视台（陕西网络广播电视台）",
+      "playMode": "in-page-switch",
+      "homeUrl": "http://live.snrtv.com/",
+      "matchHosts": ["snrtv.com", "cnwest.com"],
+      "adapter": "adapters/snrtv.js",
+      "namespace": "SnLive",
+      "icon": "http://res.cnwest.com/t/site/10001/a209bcf3e52b0593bd2c51ae47c9d6ab/assets/snrtv2020/images/logo.png",
+      "needLogin": false,
+      "channels": [
+        { "id": "star", "name": "陕西卫视", "displayName": "陕西卫视" },
+        { "id": "1", "name": "新闻资讯", "displayName": "陕西新闻资讯" },
+        { "id": "2", "name": "都市青春", "displayName": "陕西都市青春" },
+        { "id": "3", "name": "银龄频道", "displayName": "陕西银龄" },
+        { "id": "5", "name": "秦腔频道", "displayName": "陕西秦腔" },
+        { "id": "7", "name": "体育休闲", "displayName": "陕西体育休闲" },
+        { "id": "nl", "name": "农林卫视", "displayName": "农林卫视" },
+        { "id": "11", "name": "移动电视", "displayName": "陕西移动电视" }
+      ],
+      "_comment_channels": "in-page-switch 模式。注意：陕西站全站 HTTP-only（live.snrtv.com / www.snrtv.com / res.cnwest.com / radio.snrtv.com 的 HTTPS 全部 TLS 握手失败），宿主需对 snrtv.com/cnwest.com 放行 http scheme + cleartext。技术栈 jQuery + DPlayer.min.js + hls.min.js，播放器容器 #videoBox，DPlayer 实例 GLOBAL.LiveVideo。频道条 ul.btnStream li[data-num]，data-num 即 tag（star/1/2/3/5/7/nl/11，8 个频道来自页面实测）。换台点 li → clickChannel → changeChannel(tag) → dplayer.switchVideo(data.m3u8) 就地换流，不重建 video。流地址来自 mapTV=JSON.parse(Undress(解密))，CryptoJS AES-CBC + ZeroPadding（EmperorNewClothes.js/dress.js），页面自己解密，勿抓写死。适配器按 name 或 data-num(id) 匹配 li 并 click，clearBeforeLoad=false。",
+      "options": { "muteOnSwitch": true, "waitMs": 1200, "clearBeforeLoad": false }
+    },
+    {
+      "id": "gstv",
+      "name": "甘肃广播电视台（丝路明珠网）",
+      "playMode": "in-page-switch",
+      "homeUrl": "https://www.gstv.com.cn/#/tv",
+      "matchHosts": ["gstv.com.cn"],
+      "adapter": "adapters/gstv.js",
+      "namespace": "GsLive",
+      "icon": "https://www.gstv.com.cn/gansu-logo.png",
+      "needLogin": false,
+      "channels": [
+        { "id": "1", "name": "甘肃卫视", "displayName": "甘肃卫视" },
+        { "id": "2", "name": "文化影视", "displayName": "甘肃文化影视" },
+        { "id": "3", "name": "移动电视", "displayName": "甘肃移动电视" },
+        { "id": "4", "name": "少儿频道", "displayName": "甘肃少儿" },
+        { "id": "5", "name": "科教频道", "displayName": "甘肃科教" },
+        { "id": "6", "name": "公共应急", "displayName": "甘肃公共应急" }
+      ],
+      "_comment_channels": "in-page-switch 模式。Vite + Vue3 + hash 路由 (#/tv)，TVPlayer 组件。频道列表 GET/POST https://app-api.gstv.com.cn/gs/slmz/live/getTvBroadcastLiveList {type:1}，返回 6 个频道 id/liveTitle/liveUrl。播放器 PureHlsPlayer（内置 hls.js），video 在 .live-wrapper/.video-display 内。频道条 .channel-panel .channel-item（含 .channel-name 文本、active class），换台点 item → 设 r.value → computed 取新 liveUrl → PureHlsPlayer src 更新（hls.js 就地换流）。6 路 m3u8 为 live.gstv.com.cn/live/<code>.m3u8 无签名静态直链（实测 HTTP 200 application/vnd.apple.mpegurl），但当前播放器架构以官方页面内换台为准，故用 in-page-switch；若后续接原生 Media3 可直接用这些直链。适配器按 name/id 匹配 .channel-item 并 click，clearBeforeLoad=false（hash SPA 不能 about:blank 重载）。",
+      "options": { "muteOnSwitch": true, "waitMs": 1200, "clearBeforeLoad": false }
+    },
+    {
+      "id": "xjtvs",
+      "name": "新疆广播电视台（丝路视听）",
+      "playMode": "in-page-switch",
+      "homeUrl": "https://xjtvs.com.cn/column/tv/434",
+      "matchHosts": ["xjtvs.com.cn"],
+      "adapter": "adapters/xjtvs.js",
+      "namespace": "XjLive",
+      "icon": "https://xjtvs.com.cn/favicon.ico",
+      "needLogin": false,
+      "channels": [
+        { "id": "434", "name": "新疆卫视", "displayName": "新疆卫视" },
+        { "id": "435", "name": "新疆新闻", "displayName": "新疆新闻" },
+        { "id": "436", "name": "新疆经济", "displayName": "新疆经济" },
+        { "id": "437", "name": "新疆少儿", "displayName": "新疆少儿" },
+        { "id": "438", "name": "新疆体育", "displayName": "新疆体育" },
+        { "id": "439", "name": "新疆影视", "displayName": "新疆影视" }
+      ],
+      "_comment_channels": "in-page-switch 模式。Nuxt 3 SSR/SPA，页面 /column/tv/<id>。LiveVideo 组件（Dwf-PG_X.js）内部 DPlayer，容器 #dplayer，watch(modelValue) 时 e.destroy() 重建 video。频道列表由 le({type:1}) 走 /api/TVLive/TVChannelSimpleList（API 带时间戳+POW hash 签名+字符串混淆，勿抓写死），渲染成 .tv-right .chnnel-item（注意源码拼写 chnnel），含 .channel-name(SimpleName) 与 img。换台点 .chnnel-item → H(t) → v.value=PlayStreamUrl → DPlayer destroy+重建。列表为动态渲染，适配器带 15 次重试。channels 的 id/name 为占位（真实列表由页面 API 决定），适配器优先按 name 匹配、id 兜底按第 N 项。免登录。clearBeforeLoad=false。",
+      "options": { "muteOnSwitch": true, "waitMs": 1200, "clearBeforeLoad": false }
+    },
+    {
+      "id": "nxtv",
+      "name": "宁夏广播电视台（宁夏网络广播电视台）",
+      "playMode": "in-page-switch",
+      "homeUrl": "https://www.nxtv.com.cn/19/19kds/dsp/",
+      "matchHosts": ["nxtv.com.cn", "ningxiahuangheyun.com", "nxhhy.cn"],
+      "adapter": "adapters/nxtv.js",
+      "namespace": "NxLive",
+      "icon": "https://www.nxtv.com.cn/assets/imgs/favicon.png",
+      "needLogin": false,
+      "channels": [
+        { "id": "56", "name": "宁夏卫视", "displayName": "宁夏卫视" },
+        { "id": "111", "name": "宁夏公共", "displayName": "宁夏公共" },
+        { "id": "71", "name": "宁夏文旅", "displayName": "宁夏文旅" }
+      ],
+      "_comment_channels": "in-page-switch 模式。jQuery + CmcMediaPlayer + hls.js，静态页。频道条 a.tvMenuImg（3 个），alt 属性是 JSON {name,poster,liveUrl}，id 为频道号（56/111/71）。换台点 a → checkM3U8Stream(liveUrl) 探测成功 → playerBox() new CmcMediaPlayer('playercontainer') 重建 video。3 路 m3u8 静态直链无签名（hls.nxhhy.cn/live/nxws1M.m3u8 等），但播放器架构以官方页内换台为准，故用 in-page-switch；后续接原生 Media3 可直接用直链。换台有 Hls.js 探测延迟，适配器带 15 次重试 + 6s 等待。clearBeforeLoad=false。",
+      "options": { "muteOnSwitch": true, "waitMs": 1200, "clearBeforeLoad": false }
+    },
+    {
       "id": "example-direct",
       "name": "示例卫视（direct-url 模板）",
       "playMode": "direct-url",
