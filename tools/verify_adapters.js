@@ -252,10 +252,17 @@ function verifyYntvFullscreen(manifest) {
   return { pass: 1, fail: 0, lines: ['✓ yntv TV 全屏布局样式已注入（频道条仅视觉隐藏）'] };
 }
 
-/** 央视频专项：内蒙古/北京/陕西等省级卫视不得从央视频源切换，页面上也要隐藏卫视 Tab/频道项。 */
+/** 央视频专项：已有独立省级平台的 15 家卫视不得从央视频源切换/显示，其余卫视保留并按省级排名排序。 */
 function verifyCctvSatelliteExclusion(manifest) {
   const platform = manifest.platforms.find(p => p.id === 'cctv');
   if (!platform) return { pass: 0, fail: 1, lines: ['✗ cctv 平台配置缺失'] };
+
+  // 15 家有独立省级平台（含别名映射：东南卫视=福建、海南卫视=海南）
+  const hidden = ['北京卫视', '内蒙古卫视', '云南卫视', '贵州卫视', '山东卫视', '东南卫视',
+    '山西卫视', '吉林卫视', '黑龙江卫视', '海南卫视', '湖北卫视', '陕西卫视', '甘肃卫视',
+    '新疆卫视', '宁夏卫视'];
+  // 无独立省级平台，应保留在央视频源
+  const kept = ['天津卫视', '浙江卫视', '安徽卫视', '湖南卫视', '四川卫视', '深圳卫视', '中国教育电视台'];
 
   const doc = makeDocument('CCTV-1 综合');
   const tabA = makeElement();
@@ -263,11 +270,28 @@ function verifyCctvSatelliteExclusion(manifest) {
   tabB.clicks = 0;
   tabB.click = function () { this.clicks++; };
   const listHost = makeElement();
+  // 真实 DOM 的 appendChild 会先摘除节点再追加；mock 必须同语义，否则排序测试会重复计数。
+  listHost.appendChild = function (c) {
+    this.children = this.children.filter(x => x !== c);
+    this.children.push(c);
+    c.parentElement = this;
+    return c;
+  };
   const cctvItem = makeElement();
   cctvItem.className = 'tv-main-con-r-list-item-imga';
-  const satelliteItem = makeElement();
-  satelliteItem.className = 'tv-main-con-r-list-item-imgb';
-  listHost.children = [cctvItem, satelliteItem];
+  cctvItem.textContent = 'CCTV-1 综合';
+  const itemByName = new Map();
+  const allItems = [cctvItem];
+  // 故意打乱输入顺序，验证排序确实生效
+  const shuffled = [...kept.slice().reverse(), ...hidden];
+  for (const name of shuffled) {
+    const it = makeElement();
+    it.className = 'tv-main-con-r-list-item-imgb';
+    it.textContent = name;
+    itemByName.set(name, it);
+    allItems.push(it);
+  }
+  listHost.children = allItems.slice();
   doc.querySelectorAll = sel => (String(sel) === '.tv-main-con-r-tab-img' ? [tabA, tabB] : []);
   doc.querySelector = sel => (String(sel) === '.tv-main-con-r-list-left' ? listHost : null);
 
@@ -286,23 +310,46 @@ function verifyCctvSatelliteExclusion(manifest) {
   const api = made.win[platform.namespace];
   const lines = [];
   let pass = 0, fail = 0;
-  for (const satName of ['内蒙古卫视', '北京卫视', '陕西卫视']) {
+  // 1) 15 家必须被拒绝，且不点 Tab2
+  for (const satName of hidden) {
     let result = null;
+    const clicksBefore = tabB.clicks;
     try { result = api.switchTo({ id: satName, name: satName, displayName: satName }, function () {}); }
     catch (e) { lines.push(`✗ cctv 拒绝 ${satName} 时抛异常: ${e.message}`); fail++; continue; }
-    if (result && result.via === 'satellite-disabled' && tabB.clicks === 0) pass++;
-    else { lines.push(`✗ cctv 未拒绝省级卫视 ${satName}: ${JSON.stringify(result)}`); fail++; }
+    if (result && result.via === 'satellite-disabled' && tabB.clicks === clicksBefore) pass++;
+    else { lines.push(`✗ cctv 未拒绝 ${satName}: ${JSON.stringify(result)}`); fail++; }
+  }
+  // 2) 其余卫视不得被拒绝（via 不为 satellite-disabled 即可）
+  for (const satName of kept) {
+    let result = null;
+    try { result = api.switchTo({ id: satName, name: satName, displayName: satName }, function () {}); }
+    catch (e) { lines.push(`✗ cctv 保留 ${satName} 时抛异常: ${e.message}`); fail++; continue; }
+    if (result && result.via !== 'satellite-disabled') pass++;
+    else { lines.push(`✗ cctv 误拒绝保留卫视 ${satName}: ${JSON.stringify(result)}`); fail++; }
   }
 
-  // apply() 每 2 秒重跑；rescan 触发一次后立即检查隐藏结果
+  // 3) apply() 每 2 秒重跑；rescan 触发一次后立即检查隐藏 + 排序
   try { api.rescan && api.rescan(); } catch (e) { lines.push(`✗ cctv rescan 抛异常: ${e.message}`); fail++; }
-  if (tabB.style.display === 'none' && satelliteItem.style.display === 'none' && cctvItem.style.display !== 'none') {
-    pass++;
-  } else {
-    lines.push('✗ cctv 页面未隐藏卫视 Tab / -imgb 频道项，或误隐藏了 CCTV 频道');
-    fail++;
-  }
-  if (!fail) lines.push('✓ cctv 省级卫视已禁用（内蒙古/北京/陕西），页面卫视 Tab 与频道项已隐藏');
+  let hiddenOk = 0, keptOk = 0;
+  for (const name of hidden) if (itemByName.get(name).style.display === 'none') hiddenOk++;
+  for (const name of kept) if (itemByName.get(name).style.display !== 'none') keptOk++;
+  if (hiddenOk === hidden.length) pass++;
+  else { lines.push(`✗ cctv 隐藏项不全: ${hiddenOk}/${hidden.length}`); fail++; }
+  if (keptOk === kept.length) pass++;
+  else { lines.push(`✗ cctv 保留项被误隐藏: ${keptOk}/${kept.length}`); fail++; }
+  if (cctvItem.style.display !== 'none' && tabB.style.display !== 'none') pass++;
+  else { lines.push('✗ cctv 误隐藏了 CCTV 频道项或卫视 Tab'); fail++; }
+
+  // 4) 卫视 Tab 可见；保留项按省级排名升序排在列表尾部
+  const keptInDom = listHost.children
+    .filter(el => /-imgb/.test(String(el.className || '')) && el.style.display !== 'none')
+    .map(el => el.textContent);
+  // 省级排名：天津1 浙江10 安徽11 湖南17 广东18(深圳) 四川22 教育台99
+  const rankOrder = ['天津卫视', '浙江卫视', '安徽卫视', '湖南卫视', '深圳卫视', '四川卫视', '中国教育电视台'];
+  const sortedOk = JSON.stringify(keptInDom) === JSON.stringify(rankOrder);
+  if (sortedOk) pass++;
+  else { lines.push(`✗ cctv 保留卫视未按省级排名排序: ${JSON.stringify(keptInDom)}`); fail++; }
+  if (!fail) lines.push('✓ cctv 15 家省级卫视禁用并隐藏，其余卫视保留且按省级排名排序');
   return { pass, fail, lines };
 }
 

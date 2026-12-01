@@ -806,33 +806,100 @@
     return -1;
   }
 
-  /* 卫视名字特征 —— 用来判断"这次要切的是卫视，得先去 Tab2"。
-   * 不写死 class，只认名字，页面改版也不怕。 */
+  /* 历史遗留的卫视名特征表（早期用于判断切 Tab2），现已由 isSatelliteName() 取代。
+   * 保留供后续比对页面改版用，不再参与运行逻辑。 */
   var SAT_HINT = /(东方卫视|湖南卫视|浙江卫视|江苏卫视|安徽卫视|山东卫视|天津卫视|广东卫视|深圳卫视|湖北卫视|四川卫视|重庆卫视|河南卫视|河北卫视|山西卫视|辽宁卫视|吉林卫视|黑龙江卫视|内蒙古卫视|陕西卫视|甘肃卫视|宁夏卫视|青海卫视|新疆卫视|西藏卫视|云南卫视|贵州卫视|广西卫视|东南卫视|江西卫视|海南卫视|中国教育电视台)/;
 
-  /* 按用户要求（2026-12-01）：央视频源只保留 CCTV 频道。
-   * 内蒙古卫视 / 北京卫视 / 陕西卫视等省级卫视一律不通过本源播放，
-   * 统一使用各自省级直播平台（btime / nmtv / snrtv ...）。
-   * 这里比 SAT_HINT 更宽：名字里带“卫视”即视为省级卫视，避免再漏掉北京卫视。 */
+  /* 是否省级卫视（宽匹配）——只用来决定 go Tab2，不用来决定隐藏。
+   * 名字里带“卫视”/“中国教育电视台”即命中，避免漏掉北京卫视。 */
   function isSatelliteName(name) {
     return /(卫视|中国教育电视台)/.test(String(name || ''));
   }
 
-  /* 持续隐藏央视频页面里的“卫视”Tab 与省级卫视频道项（-imgb）。
+  /* 省级行政区划排名（GB/T 2260 顺序），用于央视频网页内保留卫视的排序。 */
+  var PROVINCE_RANK = [
+    '北京', '天津', '河北', '山西', '内蒙古', '辽宁', '吉林', '黑龙江', '上海', '江苏',
+    '浙江', '安徽', '福建', '江西', '山东', '河南', '湖北', '湖南', '广东', '广西',
+    '海南', '重庆', '四川', '贵州', '云南', '西藏', '陕西', '甘肃', '青海', '宁夏', '新疆'
+  ];
+  /* 卫视名 → 省份（含“东方/东南/深圳”这类不带省名的特例）。 */
+  var SATELLITE_PROVINCE = {
+    '北京卫视': '北京', '天津卫视': '天津', '河北卫视': '河北', '山西卫视': '山西',
+    '内蒙古卫视': '内蒙古', '辽宁卫视': '辽宁', '吉林卫视': '吉林', '黑龙江卫视': '黑龙江',
+    '东方卫视': '上海', '江苏卫视': '江苏', '浙江卫视': '浙江', '安徽卫视': '安徽',
+    '东南卫视': '福建', '江西卫视': '江西', '山东卫视': '山东', '河南卫视': '河南',
+    '湖北卫视': '湖北', '湖南卫视': '湖南', '广东卫视': '广东', '深圳卫视': '广东',
+    '广西卫视': '广西', '海南卫视': '海南', '重庆卫视': '重庆', '四川卫视': '四川',
+    '贵州卫视': '贵州', '云南卫视': '云南', '西藏卫视': '西藏', '陕西卫视': '陕西',
+    '甘肃卫视': '甘肃', '青海卫视': '青海', '宁夏卫视': '宁夏', '新疆卫视': '新疆'
+  };
+  /* 已接入独立省级平台、要从央视频源隐藏的 15 家（按省份名）。 */
+  var PROVINCE_WITH_PLATFORM = {
+    '北京': 1, '内蒙古': 1, '云南': 1, '贵州': 1, '山东': 1, '福建': 1, '山西': 1,
+    '吉林': 1, '黑龙江': 1, '海南': 1, '湖北': 1, '陕西': 1, '甘肃': 1, '新疆': 1, '宁夏': 1
+  };
+
+  function provinceOfSatellite(name) {
+    var s = String(name || '').replace(/\s+/g, '');
+    if (SATELLITE_PROVINCE[s]) return SATELLITE_PROVINCE[s];
+    for (var i = 0; i < PROVINCE_RANK.length; i++) {
+      if (s.indexOf(PROVINCE_RANK[i]) >= 0) return PROVINCE_RANK[i];
+    }
+    return '';
+  }
+  function provinceRank(name) {
+    var idx = PROVINCE_RANK.indexOf(provinceOfSatellite(name));
+    return idx < 0 ? 99 : idx;
+  }
+  /* 只有已接入独立省级平台的 15 家才拒绝；其余卫视保留在央视频源。 */
+  function hiddenSatellite(name) {
+    return !!PROVINCE_WITH_PLATFORM[provinceOfSatellite(name)];
+  }
+  function satelliteNameOf(el) {
+    var t = (el.textContent || '').replace(/\s+/g, '').trim();
+    if (t) return t;
+    if (el.getAttribute) {
+      var title = el.getAttribute('title');
+      if (title) return String(title).replace(/\s+/g, '').trim();
+    }
+    if (el.querySelector) {
+      var img = el.querySelector('img');
+      if (img && img.alt) return String(img.alt).replace(/\s+/g, '').trim();
+    }
+    return '';
+  }
+
+  /* 持续处理央视频省级卫视频道项（-imgb）：
+   *   A. 已接入独立省级平台的 15 家 → display:none（用户去对应省级台看）；
+   *   B. 其余卫视 → 保留，并按省级行政区划排名重排 DOM 顺序。
+   * 卫视 Tab（tabs[1]）保留，否则 B 组节目点不到。
    * 不碰播放器祖先链；apply() 每 2 秒重跑一次，可覆盖 Vue 重渲染。 */
   function hideSatelliteChannels() {
     try {
-      var tabs = document.querySelectorAll('.tv-main-con-r-tab-img');
-      if (tabs && tabs.length > 1) {
-        tabs[1].style.setProperty('display', 'none', 'important');
-      }
       var host = document.querySelector('.tv-main-con-r-list-left');
       if (!host) return;
+      var items = [];
       for (var i = 0; i < host.children.length; i++) {
         var el = host.children[i];
         var cls = (el.className && typeof el.className === 'string') ? el.className : '';
-        if (/-imgb/.test(cls)) el.style.setProperty('display', 'none', 'important');
+        if (!/-imgb/.test(cls)) continue;
+        var nm = satelliteNameOf(el);
+        items.push({ el: el, hidden: hiddenSatellite(nm), rank: provinceRank(nm) });
       }
+      if (!items.length) return;
+      items.forEach(function (it) {
+        if (it.hidden) it.el.style.setProperty('display', 'none', 'important');
+        else if (it.el.style.removeProperty) it.el.style.removeProperty('display');
+      });
+      // 隐藏项沉底（反正 display:none），保留项按省级排名升序。
+      items.sort(function (a, b) {
+        if (a.hidden !== b.hidden) return a.hidden ? 1 : -1;
+        if (!a.hidden && a.rank !== b.rank) return a.rank - b.rank;
+        return 0;
+      });
+      items.forEach(function (it) {
+        try { host.appendChild(it.el); } catch (e) {}
+      });
     } catch (e) {}
   }
 
@@ -847,8 +914,8 @@
    * ⚠ 切 Tab 后页面会重渲染换 DOM 节点，所以必须重新查询再点。
    */
   function switchTo(stationId, name, displayName) {
-    if (isSatelliteName(name || displayName)) {
-      return { ok: false, via: 'satellite-disabled', error: '省级卫视请使用对应省级直播平台' };
+    if (hiddenSatellite(name || displayName)) {
+      return { ok: false, via: 'satellite-disabled', error: '该台请使用对应省级直播平台' };
     }
     __muteForSwitch();
     var sid = String(stationId || '').toLowerCase();
@@ -863,7 +930,7 @@
     // ② 点不到 → 切到另一个分类再点。
     //    卫视在 Tab2，央视在 Tab1。用 currentTab() 判断当前在哪一组，
     //    避免"本来就在目标组还乱切"。
-    var want = SAT_HINT.test(byName) ? 1 : 0;
+    var want = isSatelliteName(byName) ? 1 : 0;
     if (currentTab() !== want && switchTab(want)) {
       return { ok: false, via: 'tab-switch', retry: true };
     }
@@ -1124,7 +1191,7 @@
 
     try {
       ensureBackdrop();        // 摘掉旧版遗留的网页内黑底（它会杀视频层）
-      hideSatelliteChannels(); // 央视频只留 CCTV，省级卫视 Tab/频道项持续隐藏
+      hideSatelliteChannels(); // 15 家有省级平台的卫视隐藏，其余保留并按省级排名整理
       var p = findPlayer();
       if (p) {
         state.player = p;
@@ -1364,8 +1431,8 @@
            : (typeof displayName === 'function') ? displayName
            : (typeof done === 'function') ? done : null;
       sid = a[0]; name = a[1]; displayName = a[2];
-      if (isSatelliteName(name || displayName)) {
-        var satErr = { ok: false, via: 'satellite-disabled', err: '省级卫视请使用对应省级直播平台' };
+      if (hiddenSatellite(name || displayName)) {
+        var satErr = { ok: false, via: 'satellite-disabled', err: '该台请使用对应省级直播平台' };
         if (done) { try { done(satErr); } catch (e) {} }
         return satErr;
       }
@@ -1379,11 +1446,11 @@
         if (sid && clickByName(String(sid))) { if (done) try { done({ ok: true, via: 'click-id', tries: tries }); } catch (e) {} return; }
         // ② 还没切过 Tab 就先切一次（按目标名判断该去哪一组）
         if (tries === 1) {
-          var want = SAT_HINT.test(byName) ? 1 : 0;
+          var want = isSatelliteName(byName) ? 1 : 0;
           if (currentTab() !== want) switchTab(want);
         } else if (tries === 5) {
           // ③ 兜底：切另一个 Tab 再试（防止判断失误）
-          var want2 = SAT_HINT.test(byName) ? 1 : 0;
+          var want2 = isSatelliteName(byName) ? 1 : 0;
           switchTab(want2 === 0 ? 1 : 0);
         }
         if (tries < maxTries) { setTimeout(attempt, 400); return; }
