@@ -28,9 +28,13 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK
         run: gradle :app:assembleDebug
+      - name: Short SHA
+        id: vars
+        run: echo "sha=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TVLive-0.3.0-alpha.11-debug
+          # 名字带 run 号 + commit，避免每次构建都是同一个名字导致拿到旧包
+          name: TVLive-debug-r${{ github.run_number }}-${{ steps.vars.outputs.sha }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

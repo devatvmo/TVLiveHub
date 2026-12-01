@@ -441,6 +441,13 @@ private fun HomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("TVLive", color = Color.White, fontSize = 34.sp)
                 Text("官方直播", color = Accent, fontSize = 18.sp)
+                // 版本自检：官方平台数 + 频道总数。旧包只显示 4 个平台，
+                // 用户一眼就能判断自己装的是不是最新 APK。
+                Text(
+                    "${provinces.size} 个平台 · ${channels.size} 个频道",
+                    color = SecondaryText,
+                    fontSize = 15.sp
+                )
             }
             Spacer(Modifier.height(22.dp))
             Text("按省份选择频道", color = Color.White, fontSize = 27.sp)
