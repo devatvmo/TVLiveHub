@@ -501,7 +501,7 @@ private fun HomeScreen(
     var selectedProvinceIndex by remember(safeSelectedIndex) {
         mutableIntStateOf(provinces.indexOf(channels[safeSelectedIndex].province.ifBlank { "其他" }).coerceAtLeast(0))
     }
-    var provinceFocusIndex by remember { mutableIntStateOf(selectedProvinceIndex) }
+    var provinceFocusIndex by remember(selectedProvinceIndex) { mutableIntStateOf(selectedProvinceIndex) }
     var showAllProvinces by remember { mutableStateOf(false) }
     var focusedChannelIndex by remember { mutableIntStateOf(0) }
     var tabsFocused by remember { mutableStateOf(true) }
