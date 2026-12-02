@@ -1,7 +1,7 @@
 {
   "_comment": "官方平台清单。webpageEntry=true 会自动增加一个原站网页入口；优先直接用 Android System WebView 承载原站。只有需要统一换台时才配置专用 adapter。",
   "version": 2,
-  "_changelog": "v3: 增加 webpageEntry 原站网页入口，WebView 网页模式不注入站点脚本；matchHosts 用于声明官方主框架跳转域名。",
+  "_changelog": "v4: 恢复央视频卫视列表中此前因存在省级平台而被隐藏的官方频道；保留多来源，不再因接入省级台而屏蔽央视频来源。天津、重庆暂不纳入当前接入范围。",
   "defaults": {
     "playMode": "in-page-switch",
     "muteOnSwitch": true,
@@ -134,19 +134,34 @@
       "_comment": "省级卫视单列：只收没有独立省级平台的卫视；已有省级平台的 15 家（北京/内蒙古/云南/贵州/山东/福建/山西/吉林/黑龙江/海南/湖北/陕西/甘肃/新疆/宁夏）走各自地方台，不在这里显示。复用央视频 Tab2，按 GB/T 2260 省级排名排列。",
       "channels": [
         {
-          "id": "天津卫视",
-          "name": "天津卫视",
-          "displayName": "天津卫视"
+          "id": "北京卫视",
+          "name": "北京卫视",
+          "displayName": "北京卫视"
         },
         {
-          "id": "河北卫视",
-          "name": "河北卫视",
-          "displayName": "河北卫视"
+          "id": "山西卫视",
+          "name": "山西卫视",
+          "displayName": "山西卫视"
+        },
+        {
+          "id": "内蒙古卫视",
+          "name": "内蒙古卫视",
+          "displayName": "内蒙古卫视"
         },
         {
           "id": "辽宁卫视",
           "name": "辽宁卫视",
           "displayName": "辽宁卫视"
+        },
+        {
+          "id": "吉林卫视",
+          "name": "吉林卫视",
+          "displayName": "吉林卫视"
+        },
+        {
+          "id": "黑龙江卫视",
+          "name": "黑龙江卫视",
+          "displayName": "黑龙江卫视"
         },
         {
           "id": "东方卫视",
@@ -169,14 +184,29 @@
           "displayName": "安徽卫视"
         },
         {
+          "id": "东南卫视",
+          "name": "东南卫视",
+          "displayName": "东南卫视"
+        },
+        {
           "id": "江西卫视",
           "name": "江西卫视",
           "displayName": "江西卫视"
         },
         {
+          "id": "山东卫视",
+          "name": "山东卫视",
+          "displayName": "山东卫视"
+        },
+        {
           "id": "河南卫视",
           "name": "河南卫视",
           "displayName": "河南卫视"
+        },
+        {
+          "id": "湖北卫视",
+          "name": "湖北卫视",
+          "displayName": "湖北卫视"
         },
         {
           "id": "湖南卫视",
@@ -199,9 +229,9 @@
           "displayName": "广西卫视"
         },
         {
-          "id": "重庆卫视",
-          "name": "重庆卫视",
-          "displayName": "重庆卫视"
+          "id": "海南卫视",
+          "name": "海南卫视",
+          "displayName": "海南卫视"
         },
         {
           "id": "四川卫视",
@@ -209,14 +239,49 @@
           "displayName": "四川卫视"
         },
         {
+          "id": "贵州卫视",
+          "name": "贵州卫视",
+          "displayName": "贵州卫视"
+        },
+        {
+          "id": "云南卫视",
+          "name": "云南卫视",
+          "displayName": "云南卫视"
+        },
+        {
           "id": "西藏卫视",
           "name": "西藏卫视",
           "displayName": "西藏卫视"
         },
         {
+          "id": "陕西卫视",
+          "name": "陕西卫视",
+          "displayName": "陕西卫视"
+        },
+        {
+          "id": "甘肃卫视",
+          "name": "甘肃卫视",
+          "displayName": "甘肃卫视"
+        },
+        {
           "id": "青海卫视",
           "name": "青海卫视",
           "displayName": "青海卫视"
+        },
+        {
+          "id": "宁夏卫视",
+          "name": "宁夏卫视",
+          "displayName": "宁夏卫视"
+        },
+        {
+          "id": "新疆卫视",
+          "name": "新疆卫视",
+          "displayName": "新疆卫视"
+        },
+        {
+          "id": "河北卫视",
+          "name": "河北卫视",
+          "displayName": "河北卫视"
         }
       ],
       "options": {
