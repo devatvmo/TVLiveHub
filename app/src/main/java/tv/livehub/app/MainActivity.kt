@@ -305,10 +305,13 @@ private fun TvLiveScreen(
                     else -> false
                 }
                 page == "live" && selectedChannel.playMode == "webpage" -> when (code) {
-                    // Raw official website mode preserves native site navigation.
-                    // The app channel drawer is opened with MENU; channel +/- remain app shortcuts.
-                    KeyEvent.KEYCODE_CHANNEL_UP -> { switchChannel(-1); true }
-                    KeyEvent.KEYCODE_CHANNEL_DOWN -> { switchChannel(1); true }
+                    // Keep one unified TV channel-switching rule even when the website owns the player.
+                    // LEFT / OK / MENU open the app catalogue; RIGHT remains available to the website.
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> { switchChannel(-1); true }
+                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> { switchChannel(1); true }
+                    KeyEvent.KEYCODE_DPAD_LEFT,
+                    KeyEvent.KEYCODE_DPAD_CENTER,
+                    KeyEvent.KEYCODE_ENTER,
                     KeyEvent.KEYCODE_MENU -> { openDrawer(); true }
                     KeyEvent.KEYCODE_SETTINGS -> { settingsOpen = true; true }
                     KeyEvent.KEYCODE_BACK -> { handleBack(); true }
