@@ -272,28 +272,45 @@ private fun ConfigDrivenWebViewSurface(
             // 必须与 main 同时注册，否则探针找到 video 后无处回调，永远停在等待页。
             addJavascriptInterface(FirstFrameBridge { frameCallback(); loading = false }, "TVLiveBridge")
 
-            webChromeClient = object : WebChromeClient() {
-                override fun onShowCustomView(view: View, callback: CustomViewCallback) {
-                    val host = fullscreenHost.value ?: run { callback.onCustomViewHidden(); return }
-                    customView.value?.let { old ->
-                        host.removeView(old)
+            fun showFullscreenView(view: View, callback: WebChromeClient.CustomViewCallback) {
+                customView.value?.let { old ->
+                    if (old !== view) {
+                        (old.parent as? ViewGroup)?.removeView(old)
                         customViewCallback.value?.onCustomViewHidden()
                     }
-                    pageWebView.visibility = View.INVISIBLE
-                    customView.value = view
-                    customViewCallback.value = callback
-                    host.addView(view, FrameLayout.LayoutParams(
+                }
+                customView.value = view
+                customViewCallback.value = callback
+                pageWebView.visibility = View.INVISIBLE
+                fullscreenHost.value?.let { host ->
+                    (view.parent as? ViewGroup)?.takeIf { it !== host }?.removeView(view)
+                    if (view.parent !== host) host.addView(view, FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.MATCH_PARENT
                     ))
                     view.bringToFront()
                 }
+            }
+            fun hideFullscreenView() {
+                customView.value?.let { view ->
+                    if (view.parent === fullscreenHost.value) fullscreenHost.value?.removeView(view)
+                }
+                val callback = customViewCallback.value
+                customView.value = null
+                customViewCallback.value = null
+                pageWebView.visibility = View.VISIBLE
+                callback?.onCustomViewHidden()
+            }
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                    showFullscreenView(view, callback)
+                }
+                override fun onShowCustomView(view: View, requestedOrientation: Int, callback: CustomViewCallback) {
+                    showFullscreenView(view, callback)
+                }
                 override fun onHideCustomView() {
-                    customView.value?.let { fullscreenHost.value?.removeView(it) }
-                    customView.value = null
-                    customViewCallback.value?.onCustomViewHidden()
-                    customViewCallback.value = null
-                    pageWebView.visibility = View.VISIBLE
+                    hideFullscreenView()
                 }
             }
 
@@ -321,6 +338,10 @@ private fun ConfigDrivenWebViewSurface(
                         view.isFocusableInTouchMode = true
                         view.requestFocus()
                         pageReadyCallback()
+                        if (pageUrl?.contains("cctv.com", ignoreCase = true) == true ||
+                            pageUrl?.contains("cntv.cn", ignoreCase = true) == true) {
+                            view.evaluateJavascript(CCTV_FULLSCREEN_LAYOUT, null)
+                        }
                         view.evaluateJavascript(FIRST_FRAME_PROBE, null)
                     } else if (channel.playMode == "direct-url") {
                         readAsset(context, "templates/direct-url.template.js")?.let { template ->
@@ -419,6 +440,14 @@ private fun ConfigDrivenWebViewSurface(
                         FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.MATCH_PARENT
                     ))
+                    customView.value?.let { pending ->
+                        webView.visibility = View.INVISIBLE
+                        if (pending.parent !== this) addView(pending, FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        ))
+                        pending.bringToFront()
+                    }
                 }
             },
             update = { container ->
@@ -429,6 +458,17 @@ private fun ConfigDrivenWebViewSurface(
                         FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.MATCH_PARENT
                     ))
+                }
+                customView.value?.let { pending ->
+                    webView.visibility = View.INVISIBLE
+                    if (pending.parent !== container) {
+                        (pending.parent as? ViewGroup)?.removeView(pending)
+                        container.addView(pending, FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        ))
+                    }
+                    pending.bringToFront()
                 }
             }
         )

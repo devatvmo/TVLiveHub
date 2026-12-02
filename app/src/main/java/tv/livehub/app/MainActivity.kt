@@ -52,7 +52,9 @@ private val SecondaryText = Color(0xFFAAB7C9)
 
 private class LiveRemoteController {
     var onKey: ((Int) -> Boolean)? = null
+    var onHomeKey: ((Int) -> Boolean)? = null
     fun dispatch(keyCode: Int): Boolean = onKey?.invoke(keyCode) == true
+    fun dispatchHome(keyCode: Int): Boolean = onHomeKey?.invoke(keyCode) == true
 }
 
 /** 频道抽屉按平台（province）分组；indices 保存全局 channel 下标，换台仍走 selectedIndex。 */
@@ -330,6 +332,10 @@ private fun TvLiveScreen(
                     else -> false
                 }
                 else -> when (code) {
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
+                    KeyEvent.KEYCODE_NUMPAD_ENTER -> remoteController.dispatchHome(code)
                     KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> { settingsOpen = true; true }
                     KeyEvent.KEYCODE_BACK -> { handleBack(); true }
                     else -> false
@@ -355,6 +361,7 @@ private fun TvLiveScreen(
                 channels = channels,
                 selectedIndex = selectedIndex,
                 focusRequester = homeFocusRequester,
+                remoteController = remoteController,
                 onOpenLive = {
                     selectedIndex = it
                     page = "live"
@@ -490,6 +497,7 @@ private fun HomeScreen(
     channels: List<PlaybackChannel>,
     selectedIndex: Int,
     focusRequester: FocusRequester,
+    remoteController: LiveRemoteController,
     onOpenLive: (Int) -> Unit
 ) {
     val columns = 4
@@ -544,6 +552,69 @@ private fun HomeScreen(
         }
     }
 
+    fun handleHomeKey(code: Int): Boolean {
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (tabsFocused) {
+                    val rowStart = (provinceFocusIndex / columns) * columns
+                    selectProvinceFocus(if (provinceFocusIndex == rowStart) minOf(rowStart + columns - 1, provinceGridItemCount - 1) else provinceFocusIndex - 1)
+                } else {
+                    val rowStart = (focusedChannelIndex / columns) * columns
+                    focusedChannelIndex = if (focusedChannelIndex == rowStart) minOf(rowStart + columns - 1, provinceChannels.lastIndex) else focusedChannelIndex - 1
+                }
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (tabsFocused) {
+                    val rowStart = (provinceFocusIndex / columns) * columns
+                    val rowEnd = minOf(rowStart + columns - 1, provinceGridItemCount - 1)
+                    selectProvinceFocus(if (provinceFocusIndex >= rowEnd) rowStart else provinceFocusIndex + 1)
+                } else {
+                    val rowStart = (focusedChannelIndex / columns) * columns
+                    val rowEnd = minOf(rowStart + columns - 1, provinceChannels.lastIndex)
+                    focusedChannelIndex = if (focusedChannelIndex >= rowEnd) rowStart else focusedChannelIndex + 1
+                }
+            }
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (tabsFocused) {
+                    if (provinceFocusIndex >= columns) selectProvinceFocus(provinceFocusIndex - columns)
+                } else if (focusedChannelIndex < columns) {
+                    tabsFocused = true
+                    provinceFocusIndex = selectedProvinceIndex
+                } else focusedChannelIndex -= columns
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (tabsFocused) {
+                    if (provinceFocusIndex + columns < provinceGridItemCount) selectProvinceFocus(provinceFocusIndex + columns)
+                    else {
+                        tabsFocused = false
+                        focusedChannelIndex = 0
+                    }
+                } else if (focusedChannelIndex + columns < provinceChannels.size) {
+                    focusedChannelIndex += columns
+                }
+            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                if (tabsFocused) {
+                    if (hasMoreProvinces && provinceFocusIndex == provinces.size.coerceAtMost(16)) {
+                        showAllProvinces = true
+                        provinceFocusIndex = 16
+                    } else {
+                        tabsFocused = false
+                        focusedChannelIndex = 0
+                    }
+                } else provinceChannels.getOrNull(focusedChannelIndex)?.first?.let(onOpenLive)
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    // Hardware D-pad routing is handled by Activity.dispatchKeyEvent, not Compose focus.
+    SideEffect { remoteController.onHomeKey = ::handleHomeKey }
+    DisposableEffect(remoteController) {
+        onDispose { remoteController.onHomeKey = null }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -552,64 +623,17 @@ private fun HomeScreen(
             .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.DirectionLeft -> {
-                        if (tabsFocused) {
-                            val rowStart = (provinceFocusIndex / columns) * columns
-                            selectProvinceFocus(if (provinceFocusIndex == rowStart) minOf(rowStart + columns - 1, provinceGridItemCount - 1) else provinceFocusIndex - 1)
-                        } else {
-                            val rowStart = (focusedChannelIndex / columns) * columns
-                            focusedChannelIndex = if (focusedChannelIndex == rowStart) minOf(rowStart + columns - 1, provinceChannels.lastIndex) else focusedChannelIndex - 1
-                        }
-                        true
-                    }
-                    Key.DirectionRight -> {
-                        if (tabsFocused) {
-                            val rowStart = (provinceFocusIndex / columns) * columns
-                            val rowEnd = minOf(rowStart + columns - 1, provinceGridItemCount - 1)
-                            selectProvinceFocus(if (provinceFocusIndex >= rowEnd) rowStart else provinceFocusIndex + 1)
-                        } else {
-                            val rowStart = (focusedChannelIndex / columns) * columns
-                            val rowEnd = minOf(rowStart + columns - 1, provinceChannels.lastIndex)
-                            focusedChannelIndex = if (focusedChannelIndex >= rowEnd) rowStart else focusedChannelIndex + 1
-                        }
-                        true
-                    }
-                    Key.DirectionUp -> {
-                        if (tabsFocused) {
-                            if (provinceFocusIndex >= columns) selectProvinceFocus(provinceFocusIndex - columns)
-                        } else if (focusedChannelIndex < columns) {
-                            tabsFocused = true
-                            provinceFocusIndex = selectedProvinceIndex
-                        } else focusedChannelIndex -= columns
-                        true
-                    }
-                    Key.DirectionDown -> {
-                        if (tabsFocused) {
-                            if (provinceFocusIndex + columns < provinceGridItemCount) selectProvinceFocus(provinceFocusIndex + columns)
-                            else {
-                                tabsFocused = false
-                                focusedChannelIndex = 0
-                            }
-                        } else if (focusedChannelIndex + columns < provinceChannels.size) {
-                            focusedChannelIndex += columns
-                        }
-                        true
-                    }
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                        if (tabsFocused) {
-                            if (hasMoreProvinces && provinceFocusIndex == provinces.size.coerceAtMost(16)) {
-                                showAllProvinces = true
-                                provinceFocusIndex = 16
-                            } else {
-                                tabsFocused = false
-                                focusedChannelIndex = 0
-                            }
-                        } else provinceChannels.getOrNull(focusedChannelIndex)?.first?.let(onOpenLive)
-                        true
-                    }
-                    else -> false
+                val code = when (event.key) {
+                    Key.DirectionLeft -> KeyEvent.KEYCODE_DPAD_LEFT
+                    Key.DirectionRight -> KeyEvent.KEYCODE_DPAD_RIGHT
+                    Key.DirectionUp -> KeyEvent.KEYCODE_DPAD_UP
+                    Key.DirectionDown -> KeyEvent.KEYCODE_DPAD_DOWN
+                    Key.DirectionCenter -> KeyEvent.KEYCODE_DPAD_CENTER
+                    Key.Enter -> KeyEvent.KEYCODE_ENTER
+                    Key.NumPadEnter -> KeyEvent.KEYCODE_NUMPAD_ENTER
+                    else -> return@onPreviewKeyEvent false
                 }
+                handleHomeKey(code)
             }
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 20.dp)) {

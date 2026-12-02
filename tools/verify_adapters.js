@@ -445,6 +445,17 @@ function verifyThreeTierClassification(manifest) {
     return { pass: 0, fail: 1, lines: ['✗ 央视/卫视平台配置缺失'] };
   }
 
+  // 1a) 央视频逐频道打开官方 H5 直播页，不再依赖旧版页面 DOM 适配器。
+  const yspUrlsValid = cctv.channels.every(c =>
+    Array.isArray(c.urls) && c.urls.length === 1 &&
+    /^https:\/\/m\.yangshipin\.cn\/tv\?pid=\d+$/.test(c.urls[0])
+  );
+  if (cctv.playMode === 'webpage' && yspUrlsValid) {
+    pass++; lines.push('✓ 央视频 17 个频道均指向独立官方 H5 直播页（WebView 原站播放）');
+  } else {
+    fail++; lines.push('✗ 央视频频道未全部配置为官方 H5 直播页');
+  }
+
   // 1) 央视频仍保留 CCTV-1~17；另有央视网独立网页频道入口。
   const ids = cctv.channels.map(c => c.id);
   const missingCctv = [];
