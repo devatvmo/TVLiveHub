@@ -854,9 +854,10 @@
     var idx = PROVINCE_RANK.indexOf(provinceOfSatellite(name));
     return idx < 0 ? 99 : idx;
   }
-  /* 只有已接入独立省级平台的 15 家才拒绝；其余卫视保留在央视频源。 */
+  /* Do not hide or reject a satellite channel just because a separate provincial source exists.
+   * Every official source remains available as an alternative in the unified app. */
   function hiddenSatellite(name) {
-    return !!PROVINCE_WITH_PLATFORM[provinceOfSatellite(name)];
+    return false;
   }
   function satelliteNameOf(el) {
     var t = (el.textContent || '').replace(/\s+/g, '').trim();
@@ -872,11 +873,9 @@
     return '';
   }
 
-  /* 持续处理央视频省级卫视频道项（-imgb）：
-   *   A. 已接入独立省级平台的 15 家 → display:none（用户去对应省级台看）；
-   *   B. 其余卫视 → 保留，并按省级行政区划排名重排 DOM 顺序。
-   * 卫视 Tab（tabs[1]）保留，否则 B 组节目点不到。
-   * 不碰播放器祖先链；apply() 每 2 秒重跑一次，可覆盖 Vue 重渲染。 */
+  /* Keep every satellite option visible, including channels that also have a provincial source.
+   * A second official source is a fallback, not a reason to remove a channel from the national list.
+   * Preserve the official site's province ordering where the page exposes channel nodes. */
   function hideSatelliteChannels() {
     try {
       var host = document.querySelector('.tv-main-con-r-list-left');
@@ -917,9 +916,6 @@
    * ⚠ 切 Tab 后页面会重渲染换 DOM 节点，所以必须重新查询再点。
    */
   function switchTo(stationId, name, displayName) {
-    if (hiddenSatellite(name || displayName)) {
-      return { ok: false, via: 'satellite-disabled', error: '该台请使用对应省级直播平台' };
-    }
     __muteForSwitch();
     var sid = String(stationId || '').toLowerCase();
     // 优先用显示名匹配（"北京卫视""湖南卫视"），它才是页面上写的字；
@@ -1439,11 +1435,6 @@
            : (typeof displayName === 'function') ? displayName
            : (typeof done === 'function') ? done : null;
       sid = a[0]; name = a[1]; displayName = a[2];
-      if (hiddenSatellite(name || displayName)) {
-        var satErr = { ok: false, via: 'satellite-disabled', err: '该台请使用对应省级直播平台' };
-        if (done) { try { done(satErr); } catch (e) {} }
-        return satErr;
-      }
       __muteForSwitch();
       var tries = 0, maxTries = 10;
       var byName = String(name || displayName || '').trim();
