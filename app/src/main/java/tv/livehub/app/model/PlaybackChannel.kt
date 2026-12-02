@@ -22,6 +22,8 @@ data class PlaybackChannel(
     /** direct-url 平台需要额外隐藏的遮罩/浮层选择器（如山东 #mask），留空则不注入。 */
     val hideSelectors: String? = null,
     val backupUrls: List<String> = emptyList(),
+    /** Official hosts allowed for top-level redirects from a platform's own live page. */
+    val trustedHosts: List<String> = emptyList(),
     val needLogin: Boolean = false,
     val icon: String? = null,
     val isCustom: Boolean = false

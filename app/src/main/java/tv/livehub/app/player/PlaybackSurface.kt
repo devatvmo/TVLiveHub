@@ -80,9 +80,10 @@ fun LivePlaybackSurface(
     channel: PlaybackChannel,
     modifier: Modifier = Modifier,
     onFirstFrame: () -> Unit,
-    onError: (String) -> Unit
+    onError: (String) -> Unit,
+    onPageReady: () -> Unit = {}
 ) {
-    ConfigDrivenWebViewSurface(channel, modifier, onFirstFrame, onError)
+    ConfigDrivenWebViewSurface(channel, modifier, onFirstFrame, onError, onPageReady)
 }
 
 @Composable
@@ -199,11 +200,13 @@ private fun ConfigDrivenWebViewSurface(
     channel: PlaybackChannel,
     modifier: Modifier,
     onFirstFrame: () -> Unit,
-    onError: (String) -> Unit
+    onError: (String) -> Unit,
+    onPageReady: () -> Unit
 ) {
     val context = LocalContext.current
     val frameCallback by rememberUpdatedState(onFirstFrame)
     val errorCallback by rememberUpdatedState(onError)
+    val pageReadyCallback by rememberUpdatedState(onPageReady)
     var sourceIndex by remember(channel.id) { mutableIntStateOf(0) }
     val currentUrl = channel.allUrls.getOrNull(sourceIndex) ?: channel.officialPage
     var loading by remember(channel.id, sourceIndex) { mutableStateOf(true) }
@@ -211,8 +214,12 @@ private fun ConfigDrivenWebViewSurface(
     val fullscreenHost = remember(channel.id) { mutableStateOf<FrameLayout?>(null) }
     val customView = remember(channel.id) { mutableStateOf<View?>(null) }
     val customViewCallback = remember(channel.id) { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
-    val allowedHosts = remember {
-        listOf("cctv.com", "cntv.cn", "yangshipin.cn", "nmtv.cn", "btime.com", "btv.com.cn", "cztv.com", "gdtv.cn", "sztv.com.cn", "yntv.cn", "gzstv.com", "iqilu.com", "fjtv.net", "sxrtv.com", "jlntv.cn", "dbw.cn", "hljtv.com", "hnntv.cn", "hbtv.com.cn", "cjyun.org.cn", "alicdn.com", "snrtv.com", "cnwest.com", "gstv.com.cn", "xjtvs.com.cn", "nxtv.com.cn", "ningxiahuangheyun.com", "nxhhy.cn")
+    // Host permissions come from the curated platform manifest, not a hard-coded app-wide list.
+    val allowedHosts = remember(channel.id, channel.trustedHosts, currentUrl) {
+        (channel.trustedHosts + listOfNotNull(android.net.Uri.parse(currentUrl).host))
+            .map { it.trim().lowercase().removePrefix("www.") }
+            .filter { it.isNotBlank() }
+            .distinct()
     }
 
     val webView = remember(channel.id) {
@@ -228,6 +235,7 @@ private fun ConfigDrivenWebViewSurface(
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            settings.safeBrowsingEnabled = true
 
             val bridge = MainBridge(
                 onPlaying = { frameCallback(); loading = false },
@@ -287,7 +295,12 @@ private fun ConfigDrivenWebViewSurface(
                 }
                 override fun onPageFinished(view: WebView, pageUrl: String?) {
                     // Host bridge must exist before any injected script calls window.main.
-                    if (channel.playMode == "direct-url") {
+                    if (channel.playMode == "webpage") {
+                        // Original website mode leaves the broadcaster's page and native player in control.
+                        loading = false
+                        pageReadyCallback()
+                        view.evaluateJavascript(FIRST_FRAME_PROBE, null)
+                    } else if (channel.playMode == "direct-url") {
                         readAsset(context, "templates/direct-url.template.js")?.let { template ->
                             view.evaluateJavascript(fillDirectTemplate(template, channel), null)
                         }
@@ -313,6 +326,27 @@ private fun ConfigDrivenWebViewSurface(
                         view.evaluateJavascript(FIRST_FRAME_PROBE, null)
                     }
                 }
+                override fun onReceivedHttpError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    errorResponse: android.webkit.WebResourceResponse
+                ) {
+                    if (request.isForMainFrame && errorResponse.statusCode >= 400) {
+                        loading = false
+                        pageError = true
+                        errorCallback("官方页面返回 HTTP ${errorResponse.statusCode}")
+                    }
+                }
+                override fun onReceivedSslError(
+                    view: WebView,
+                    handler: SslErrorHandler,
+                    error: SslError
+                ) {
+                    handler.cancel()
+                    loading = false
+                    pageError = true
+                    errorCallback("官方页面 HTTPS 证书校验失败")
+                }
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
                     if (request.isForMainFrame) {
                         loading = false
@@ -322,7 +356,10 @@ private fun ConfigDrivenWebViewSurface(
                 }
             }
 
-            settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36"
+            // The generic webpage mode uses the real Android System WebView user agent.
+            if (channel.playMode != "webpage") {
+                settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36"
+            }
             loadUrl(currentUrl)
         }
     }

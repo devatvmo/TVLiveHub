@@ -15,6 +15,8 @@ class ManifestRepository(context: Context) {
 
     fun loadChannels(): List<PlaybackChannel> {
         val result = mutableListOf<PlaybackChannel>()
+        // A platform can expose its original website as a fallback entry. Deduplicate shared portals.
+        val websiteUrls = mutableSetOf<String>()
         try {
             val json = appContext.assets.open("manifest.json").bufferedReader().use { it.readText() }
             val root = JSONObject(json)
@@ -27,6 +29,14 @@ class ManifestRepository(context: Context) {
                 val selector = platform.optString("selector").ifBlank { null }
                 val enterBtn = platform.optString("enterFullscreenButton").ifBlank { null }
                 val homeUrl = platform.optString("homeUrl")
+                val trustedHosts = mutableListOf<String>()
+                platform.optJSONArray("matchHosts")?.let { hosts ->
+                    for (hostIndex in 0 until hosts.length()) {
+                        val host = hosts.optString(hostIndex).trim()
+                        if (host.isNotBlank()) trustedHosts.add(host)
+                    }
+                }
+                val needLogin = platform.optBoolean("needLogin", false)
                 // 陕西等页面用 data-num/tag 标识频道时，displayName 无法精确匹配；
                 // 平台显式声明后才把 manifest 的原始 channel id 传给 adapter。
                 val passAdapterKey = platform.optBoolean("passChannelIdToAdapter", false)
@@ -39,7 +49,7 @@ class ManifestRepository(context: Context) {
                     c.optJSONArray("urls")?.let { urls ->
                         for (k in 0 until urls.length()) backups.add(urls.optString(k))
                     }
-                    val primary = if (playMode == "direct-url") {
+                    val primary = if (playMode == "direct-url" || playMode == "webpage") {
                         backups.firstOrNull()?.also { backups.removeAt(0) } ?: homeUrl
                     } else {
                         homeUrl
@@ -61,7 +71,29 @@ class ManifestRepository(context: Context) {
                             adapterKey = channelKey.ifBlank { null },
                             passAdapterKey = passAdapterKey,
                             hideSelectors = hideSelectors,
-                            backupUrls = backups
+                            backupUrls = backups,
+                            trustedHosts = trustedHosts,
+                            needLogin = needLogin,
+                            icon = platform.optString("icon").ifBlank { null }
+                        )
+                    )
+                }
+                // Open the broadcaster's own player and channel controls inside native WebView.
+                if (platform.optBoolean("webpageEntry", false) &&
+                    homeUrl.isNotBlank() && websiteUrls.add(homeUrl)
+                ) {
+                    result.add(
+                        PlaybackChannel(
+                            id = "${platform.optString("id")}-official-webpage",
+                            name = platform.optString("webpageEntryName", "官方网站直播页"),
+                            group = province,
+                            province = province,
+                            officialPage = homeUrl,
+                            playMode = "webpage",
+                            namespace = "OfficialPage",
+                            trustedHosts = trustedHosts,
+                            needLogin = needLogin,
+                            icon = platform.optString("icon").ifBlank { null }
                         )
                     )
                 }
