@@ -1501,38 +1501,6 @@
       },
       "webpageEntry": true,
       "webpageEntryName": "打开官方网站直播页"
-    },
-    {
-      "id": "example-direct",
-      "name": "示例卫视（direct-url 模板）",
-      "playMode": "direct-url",
-      "homeUrl": "https://example.com/live/1",
-      "matchHosts": [
-        "example.com"
-      ],
-      "adapter": "adapters/direct-url.template.js",
-      "namespace": "DirectLive",
-      "icon": "https://example.com/favicon.ico",
-      "needLogin": false,
-      "selector": "#live-player video",
-      "enterFullscreenButton": null,
-      "playingCheckEnabled": true,
-      "channels": [
-        {
-          "id": "示例卫视",
-          "name": "示例卫视",
-          "displayName": "示例卫视",
-          "urls": [
-            "https://example.com/live/1",
-            "https://backup.example.com/live/1"
-          ]
-        }
-      ],
-      "_comment": "direct-url 模式示例：每个频道的 urls[0] 就是直达播放页。换成真实平台时替换 homeUrl / matchHosts / selector / icon / channels[].urls。若点击播放按钮才能出 video，把 enterFullscreenButton 改成该按钮选择器。",
-      "options": {
-        "muteOnSwitch": true,
-        "waitMs": 1200
-      }
     }
   ]
 }

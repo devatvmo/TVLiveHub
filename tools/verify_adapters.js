@@ -543,6 +543,42 @@ function verifyThreeTierClassification(manifest) {
   return { pass, fail, lines };
 }
 
+
+/** Manifest security/completeness check: every published URL must match its broadcaster's declared official hosts. */
+function verifyOfficialPlatformUrls(manifest) {
+  const lines = [];
+  let pass = 0, fail = 0;
+  const bad = [];
+  for (const platform of manifest.platforms) {
+    const hosts = (platform.matchHosts || []).map(h => String(h).toLowerCase().replace(/^www\\./, ''));
+    const urls = [platform.homeUrl, ...(platform.channels || []).flatMap(c => c.urls || [])]
+      .filter(url => typeof url === 'string' && url.trim());
+    if (!hosts.length && urls.length) {
+      bad.push(`${platform.id}: no matchHosts declared`);
+      continue;
+    }
+    for (const raw of urls) {
+      let host = '';
+      try { host = new URL(raw).hostname.toLowerCase().replace(/^www\\./, ''); }
+      catch (e) { bad.push(`${platform.id}: invalid URL ${raw}`); continue; }
+      const allowed = hosts.some(h => host === h || host.endsWith('.' + h));
+      if (!allowed) bad.push(`${platform.id}: ${host} is outside matchHosts`);
+    }
+  }
+  if (manifest.platforms.some(p => p.id === 'example-direct') ||
+      JSON.stringify(manifest).includes('https://example.com/live/1')) {
+    bad.push('production manifest still contains example.com demo source');
+  }
+  if (!bad.length) {
+    pass++;
+    lines.push('✓ 所有平台直播入口都匹配各自声明的官方域名，无 example.com 示例源');
+  } else {
+    fail += bad.length;
+    lines.push(...bad.map(x => '✗ ' + x));
+  }
+  return { pass, fail, lines };
+}
+
 function run() {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
   const platforms = manifest.platforms.filter(p => p.playMode === 'in-page-switch');
@@ -648,6 +684,11 @@ function run() {
   tiers.lines.forEach(line => console.log(line));
   pass += tiers.pass;
   fail += tiers.fail;
+
+  const officialUrls = verifyOfficialPlatformUrls(manifest);
+  officialUrls.lines.forEach(line => console.log(line));
+  pass += officialUrls.pass;
+  fail += officialUrls.fail;
 
   console.log(`\n结果：通过 ${pass} / 失败 ${fail}`);
   process.exit(fail ? 1 : 0);
