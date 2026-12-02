@@ -2,11 +2,9 @@ package tv.livehub.app
 
 import android.content.pm.ActivityInfo
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -193,30 +191,24 @@ private fun TvLiveScreen(
 
     val context = LocalContext.current
     val activity = context as? ComponentActivity
-    var lastBackPressedAt by remember { mutableLongStateOf(0L) }
+    var exitConfirmOpen by remember { mutableStateOf(false) }
+    val cancelExitFocusRequester = remember { FocusRequester() }
 
     // One back-state machine is shared by Activity key dispatch and Compose system back.
-    // Drawer -> Home -> double-back exit, matching the reference TV app's behavior.
+    // Close transient UI first, return from playback to Home, and confirm app exit from Home.
     val handleBack: () -> Unit = {
         when {
-            drawerOpen -> {
-                drawerOpen = false
-                lastBackPressedAt = 0L
-            }
-            page == "live" -> {
-                page = "home"
-                lastBackPressedAt = 0L
-            }
-            else -> {
-                val now = SystemClock.elapsedRealtime()
-                if (lastBackPressedAt != 0L && now - lastBackPressedAt <= 2000L) {
-                    lastBackPressedAt = 0L
-                    activity?.finishAndRemoveTask()
-                } else {
-                    lastBackPressedAt = now
-                    Toast.makeText(context, "再按一次返回键退出 TVLive", Toast.LENGTH_SHORT).show()
-                }
-            }
+            exitConfirmOpen -> exitConfirmOpen = false
+            settingsOpen -> settingsOpen = false
+            drawerOpen -> drawerOpen = false
+            page == "live" -> page = "home"
+            else -> exitConfirmOpen = true
+        }
+    }
+    LaunchedEffect(exitConfirmOpen) {
+        if (exitConfirmOpen) {
+            delay(100)
+            cancelExitFocusRequester.requestFocus()
         }
     }
     BackHandler(onBack = handleBack)
@@ -306,6 +298,29 @@ private fun TvLiveScreen(
                     onClose = { settingsOpen = false },
                     onAddChannel = onAddChannel,
                     onDeleteChannel = onDeleteChannel
+                )
+            }
+            if (exitConfirmOpen) {
+                AlertDialog(
+                    onDismissRequest = { exitConfirmOpen = false },
+                    title = { Text("退出 TVLiveHub？", color = Color.White) },
+                    text = { Text("确定要退出应用吗？", color = SecondaryText) },
+                    confirmButton = {
+                        TextButton(onClick = { activity?.finishAndRemoveTask() }) {
+                            Text("确定退出")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            modifier = Modifier.focusRequester(cancelExitFocusRequester),
+                            onClick = { exitConfirmOpen = false }
+                        ) {
+                            Text("取消")
+                        }
+                    },
+                    containerColor = Panel,
+                    titleContentColor = Color.White,
+                    textContentColor = SecondaryText
                 )
             }
         }
