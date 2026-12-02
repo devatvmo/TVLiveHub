@@ -348,25 +348,17 @@ function verifyDirectUrlOverlayHiding(manifest) {
   return { pass, fail, lines };
 }
 
-/** 央视频专项：已有独立省级平台的 15 家卫视不得从央视频源切换/显示，其余卫视保留并按省级排名排序。 */
-function verifyCctvSatelliteExclusion(manifest) {
+/** 央视频专项：每个卫视频道都必须保留可见、可切换，不因另有省级来源而屏蔽。 */
+function verifyCctvSatelliteAvailability(manifest) {
   const platform = manifest.platforms.find(p => p.id === 'cctv');
-  if (!platform) return { pass: 0, fail: 1, lines: ['✗ cctv 平台配置缺失'] };
+  const satellite = manifest.platforms.find(p => p.id === 'satellite');
+  if (!platform || !satellite) return { pass: 0, fail: 1, lines: ['✗ cctv / satellite 平台配置缺失'] };
 
-  // 15 家有独立省级平台（含别名映射：东南卫视=福建、海南卫视=海南）
-  const hidden = ['北京卫视', '内蒙古卫视', '云南卫视', '贵州卫视', '山东卫视', '东南卫视',
-    '山西卫视', '吉林卫视', '黑龙江卫视', '海南卫视', '湖北卫视', '陕西卫视', '甘肃卫视',
-    '新疆卫视', '宁夏卫视'];
-  // 无独立省级平台，应保留在央视频源
-  const kept = ['天津卫视', '浙江卫视', '安徽卫视', '湖南卫视', '四川卫视', '深圳卫视', '中国教育电视台'];
-
+  const names = satellite.channels.map(c => c.name);
   const doc = makeDocument('CCTV-1 综合');
   const tabA = makeElement();
   const tabB = makeElement();
-  tabB.clicks = 0;
-  tabB.click = function () { this.clicks++; };
   const listHost = makeElement();
-  // 真实 DOM 的 appendChild 会先摘除节点再追加；mock 必须同语义，否则排序测试会重复计数。
   listHost.appendChild = function (c) {
     this.children = this.children.filter(x => x !== c);
     this.children.push(c);
@@ -378,81 +370,71 @@ function verifyCctvSatelliteExclusion(manifest) {
   cctvItem.textContent = 'CCTV-1 综合';
   const itemByName = new Map();
   const allItems = [cctvItem];
-  // 故意打乱输入顺序，验证排序确实生效
-  const shuffled = [...kept.slice().reverse(), ...hidden];
-  for (const name of shuffled) {
-    const it = makeElement();
-    it.className = 'tv-main-con-r-list-item-imgb';
-    it.textContent = name;
-    itemByName.set(name, it);
-    allItems.push(it);
+  for (const name of names) {
+    const item = makeElement();
+    item.className = 'tv-main-con-r-list-item-imgb';
+    item.textContent = name;
+    itemByName.set(name, item);
+    allItems.push(item);
   }
   listHost.children = allItems.slice();
-  doc.querySelectorAll = sel => (String(sel) === '.tv-main-con-r-tab-img' ? [tabA, tabB] : []);
+  doc.querySelectorAll = sel => {
+    const value = String(sel);
+    if (value === '.tv-main-con-r-tab-img') return [tabA, tabB];
+    if (/a,button,li,span,div/.test(value)) return listHost.children;
+    return [];
+  };
   doc.querySelector = sel => (String(sel) === '.tv-main-con-r-list-left' ? listHost : null);
 
   const made = makeSandbox(platform.namespace, 'CCTV-1 综合');
-  const ctx = made.sandbox;
-  ctx.document = doc;
-  vm.createContext(ctx);
-  let loadErr = null;
+  made.sandbox.document = doc;
+  vm.createContext(made.sandbox);
   try {
-    vm.runInContext(fs.readFileSync(path.join(ASSETS_DIR, platform.adapter), 'utf8'), ctx, {
+    vm.runInContext(fs.readFileSync(path.join(ASSETS_DIR, platform.adapter), 'utf8'), made.sandbox, {
       filename: platform.adapter, timeout: 3000,
     });
-  } catch (e) { loadErr = e.message; }
-  if (loadErr) return { pass: 0, fail: 1, lines: [`✗ cctv 加载异常: ${loadErr}`] };
+  } catch (e) {
+    return { pass: 0, fail: 1, lines: [`✗ cctv 加载异常: ${e.message}`] };
+  }
 
   const api = made.win[platform.namespace];
   const lines = [];
   let pass = 0, fail = 0;
-  // 1) 15 家必须被拒绝，且不点 Tab2
-  for (const satName of hidden) {
+  for (const name of names) {
     let result = null;
-    const clicksBefore = tabB.clicks;
-    try { result = api.switchTo({ id: satName, name: satName, displayName: satName }, function () {}); }
-    catch (e) { lines.push(`✗ cctv 拒绝 ${satName} 时抛异常: ${e.message}`); fail++; continue; }
-    if (result && result.via === 'satellite-disabled' && tabB.clicks === clicksBefore) pass++;
-    else { lines.push(`✗ cctv 未拒绝 ${satName}: ${JSON.stringify(result)}`); fail++; }
-  }
-  // 2) 其余卫视不得被拒绝（via 不为 satellite-disabled 即可）
-  for (const satName of kept) {
-    let result = null;
-    try { result = api.switchTo({ id: satName, name: satName, displayName: satName }, function () {}); }
-    catch (e) { lines.push(`✗ cctv 保留 ${satName} 时抛异常: ${e.message}`); fail++; continue; }
+    try { result = api.switchTo({ id: name, name, displayName: name }, function () {}); }
+    catch (e) { lines.push(`✗ cctv ${name} 换台异常: ${e.message}`); fail++; continue; }
     if (result && result.via !== 'satellite-disabled') pass++;
-    else { lines.push(`✗ cctv 误拒绝保留卫视 ${satName}: ${JSON.stringify(result)}`); fail++; }
+    else { lines.push(`✗ cctv 仍拒绝官方卫视 ${name}: ${JSON.stringify(result)}`); fail++; }
   }
 
-  // 3) apply() 每 2 秒重跑；rescan 触发一次后立即检查隐藏 + 排序
-  try { api.rescan && api.rescan(); } catch (e) { lines.push(`✗ cctv rescan 抛异常: ${e.message}`); fail++; }
-  let hiddenOk = 0, keptOk = 0;
-  for (const name of hidden) if (itemByName.get(name).style.display === 'none') hiddenOk++;
-  for (const name of kept) if (itemByName.get(name).style.display !== 'none') keptOk++;
-  if (hiddenOk === hidden.length) pass++;
-  else { lines.push(`✗ cctv 隐藏项不全: ${hiddenOk}/${hidden.length}`); fail++; }
-  if (keptOk === kept.length) pass++;
-  else { lines.push(`✗ cctv 保留项被误隐藏: ${keptOk}/${kept.length}`); fail++; }
-  if (cctvItem.style.display !== 'none' && tabB.style.display !== 'none') pass++;
-  else { lines.push('✗ cctv 误隐藏了 CCTV 频道项或卫视 Tab'); fail++; }
+  try { api.rescan && api.rescan(); }
+  catch (e) { lines.push(`✗ cctv rescan 异常: ${e.message}`); fail++; }
 
-  // 4) 卫视 Tab 可见；保留项按省级排名升序排在列表尾部
-  const keptInDom = listHost.children
-    .filter(el => /-imgb/.test(String(el.className || '')) && el.style.display !== 'none')
-    .map(el => el.textContent);
-  // 省级排名：天津1 浙江10 安徽11 湖南17 广东18(深圳) 四川22 教育台99
-  const rankOrder = ['天津卫视', '浙江卫视', '安徽卫视', '湖南卫视', '深圳卫视', '四川卫视', '中国教育电视台'];
-  const sortedOk = JSON.stringify(keptInDom) === JSON.stringify(rankOrder);
-  if (sortedOk) pass++;
-  else { lines.push(`✗ cctv 保留卫视未按省级排名排序: ${JSON.stringify(keptInDom)}`); fail++; }
-  if (!fail) lines.push('✓ cctv 15 家省级卫视禁用并隐藏，其余卫视保留且按省级排名排序');
+  const invisible = names.filter(name => itemByName.get(name).style.display === 'none');
+  if (!invisible.length) {
+    pass++;
+    lines.push(`✓ 央视频卫视列表 ${names.length} 个频道全部保留显示`);
+  } else {
+    fail++;
+    lines.push(`✗ 央视频卫视仍被隐藏: ${invisible.join(', ')}`);
+  }
+  if (cctvItem.style.display !== 'none' && tabB.style.display !== 'none') {
+    pass++;
+    lines.push('✓ CCTV 频道项和卫视 Tab 未被误隐藏');
+  } else {
+    fail++;
+    lines.push('✗ CCTV 频道项或卫视 Tab 被误隐藏');
+  }
+
+  if (!fail) lines.push('✓ 每个卫视频道均保留为可用官方来源，不因存在地方平台而屏蔽');
   return { pass, fail, lines };
 }
 
 /**
- * 三层分类专项（用户 2026-12-01 明确）：
- *  央视 = CCTV-1~17 全量；卫视 = 只收无独立省级平台的 17 家，已有省级台的 15 家不得出现；
- *  且切 Tab 后 switchTo 必须同步补点一次（宿主只调用一次，没人补第二下）。
+ * 央视/卫视清单专项：
+ * 央视保留 CCTV-1~17；央视频卫视恢复此前被隐藏的 15 个来源；
+ * 天津、重庆按用户要求暂不纳入。切 Tab 后换台仍须同步补点一次。
  */
 function verifyThreeTierClassification(manifest) {
   const lines = [];
@@ -473,19 +455,16 @@ function verifyThreeTierClassification(manifest) {
     fail++; lines.push(`✗ 央视频频道不全: ${cctv.channels.length} 个, 缺 ${missingCctv.join(',')}`);
   }
 
-  // 2) 卫视平台只收 17 家无独立省级平台的卫视；15 家已有省级台的不得出现
-  const PROVINCE_WITH_PLATFORM = new Set(['北京','内蒙古','云南','贵州','山东','福建','山西',
-    '吉林','黑龙江','海南','湖北','陕西','甘肃','新疆','宁夏']);
-  const ALIAS = { '东南卫视':'福建', '深圳卫视':'广东', '海南卫视':'海南', '东方卫视':'上海' };
+  // 2) Keep all listed official satellite sources; omit the two deferred regions.
+  const requiredRestored = ['北京卫视','内蒙古卫视','云南卫视','贵州卫视','山东卫视','东南卫视',
+    '山西卫视','吉林卫视','黑龙江卫视','海南卫视','湖北卫视','陕西卫视','甘肃卫视','新疆卫视','宁夏卫视'];
   const satNames = sat.channels.map(c => c.name);
-  const leaked = satNames.filter(n => {
-    const prov = ALIAS[n] || Object.keys(PROVINCE_WITH_PLATFORM).find(p => n.indexOf(p) >= 0);
-    return PROVINCE_WITH_PLATFORM.has(prov);
-  });
-  if (sat.channels.length === 17 && leaked.length === 0) {
-    pass++; lines.push('✓ 卫视类 17 家均为无独立省级平台的卫视，未混入已有省级台的卫视');
+  const missingRestored = requiredRestored.filter(n => !satNames.includes(n));
+  const deferredPresent = satNames.filter(n => n === '天津卫视' || n === '重庆卫视');
+  if (sat.channels.length === 30 && missingRestored.length === 0 && deferredPresent.length === 0) {
+    pass++; lines.push('✓ 卫视清单恢复 15 个官方备选来源，且暂不包含天津、重庆');
   } else {
-    fail++; lines.push(`✗ 卫视类异常: ${sat.channels.length} 个, 混入 ${leaked.join(',')}`);
+    fail++; lines.push(`✗ 卫视清单异常: ${sat.channels.length} 个，缺失 ${missingRestored.join(',')}，暂缓地区 ${deferredPresent.join(',')}`);
   }
 
   // 3) 央视频道不得混入卫视，卫视类不得混入 CCTV
@@ -511,7 +490,7 @@ function verifyThreeTierClassification(manifest) {
   cctvItem.textContent = 'CCTV-1 综合';
   const weishItem = makeElement();
   weishItem.className = 'tv-main-con-r-list-item-imgb';
-  weishItem.textContent = '天津卫视';
+  weishItem.textContent = '河北卫视';
   weishItem.clicks = 0;
   weishItem.click = function () { this.clicks++; };
   listHost.children = [cctvItem, weishItem];
@@ -544,7 +523,7 @@ function verifyThreeTierClassification(manifest) {
   if (loadErr) { fail++; lines.push(`✗ cctv 切Tab测试加载异常: ${loadErr}`); return { pass, fail, lines }; }
   const api = made.win[cctv.namespace];
   let result = null;
-  try { result = api.switchTo({ id: '天津卫视', name: '天津卫视', displayName: '天津卫视' }, function () {}); }
+  try { result = api.switchTo({ id: '河北卫视', name: '河北卫视', displayName: '河北卫视' }, function () {}); }
   catch (e) { fail++; lines.push(`✗ cctv 切Tab后补点抛异常: ${e.message}`); return { pass, fail, lines }; }
   if (result && (result.via === 'tab-click' || result.via === 'tab-click-id') && weishItem.clicks >= 1 && tabB.clicks === 1) {
     pass++; lines.push('✓ cctv 切到卫视 Tab 后同步补点命中目标频道（宿主单次调用即可换台）');
@@ -641,7 +620,7 @@ function run() {
   pass += yntv.pass;
   fail += yntv.fail;
 
-  const cctv = verifyCctvSatelliteExclusion(manifest);
+  const cctv = verifyCctvSatelliteAvailability(manifest);
   cctv.lines.forEach(line => console.log(line));
   pass += cctv.pass;
   fail += cctv.fail;
