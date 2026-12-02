@@ -42,7 +42,8 @@ class ManifestRepository(context: Context) {
                 val passAdapterKey = platform.optBoolean("passChannelIdToAdapter", false)
                 val hideSelectors = platform.optString("hideSelectors").ifBlank { null }
                 val province = platform.optString("name", platform.optString("id"))
-                val channels = platform.optJSONArray("channels") ?: continue
+                // A website can be included even before its internal channel list is understood.
+                val channels = platform.optJSONArray("channels") ?: JSONArray()
                 for (j in 0 until channels.length()) {
                     val c = channels.getJSONObject(j)
                     val backups = mutableListOf<String>()
