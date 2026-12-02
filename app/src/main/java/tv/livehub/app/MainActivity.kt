@@ -159,7 +159,8 @@ private fun TvLiveScreen(
         infoVisible = true
     }
 
-    val selectedChannel = channels[selectedIndex.coerceIn(channels.indices)]
+    val selectedChannel = channels.getOrNull(selectedIndex.coerceIn(0, (channels.size - 1).coerceAtLeast(0)))
+        ?: PlaybackChannel(id = "empty-channel", name = "暂无频道", playMode = "webpage")
     val waitingForSurface = if (selectedChannel.playMode == "webpage") !pageReady else !firstFrame
     val rootFocusRequester = remember { FocusRequester() }
     val homeFocusRequester = remember { FocusRequester() }
@@ -237,6 +238,13 @@ private fun TvLiveScreen(
             cancelExitFocusRequester.requestFocus()
         }
     }
+    // Restore the home root focus when returning from Live, Settings or the exit dialog.
+    LaunchedEffect(page, settingsOpen, exitConfirmOpen, homeFocusRequester) {
+        if (page == "home" && !settingsOpen && !exitConfirmOpen) {
+            delay(80)
+            runCatching { homeFocusRequester.requestFocus() }
+        }
+    }
     BackHandler(onBack = handleBack)
 
     // Single Activity key dispatcher: every physical key is routed exactly once.
@@ -294,6 +302,16 @@ private fun TvLiveScreen(
                         settingsOpen = true
                         true
                     }
+                    else -> false
+                }
+                page == "live" && selectedChannel.playMode == "webpage" -> when (code) {
+                    // Raw official website mode preserves native site navigation.
+                    // The app channel drawer is opened with MENU; channel +/- remain app shortcuts.
+                    KeyEvent.KEYCODE_CHANNEL_UP -> { switchChannel(-1); true }
+                    KeyEvent.KEYCODE_CHANNEL_DOWN -> { switchChannel(1); true }
+                    KeyEvent.KEYCODE_MENU -> { openDrawer(); true }
+                    KeyEvent.KEYCODE_SETTINGS -> { settingsOpen = true; true }
+                    KeyEvent.KEYCODE_BACK -> { handleBack(); true }
                     else -> false
                 }
                 page == "live" -> when (code) {
@@ -443,7 +461,11 @@ private fun TvLiveScreen(
         }
 
         Text(
-            text = "↑↓ 换台    OK/← 频道列表    菜单键 设置    返回 返回首页",
+            text = if (selectedChannel.playMode == "webpage") {
+                "方向键/确定：官网操作    菜单键：应用频道列表    频道+/-：切换入口    返回：首页"
+            } else {
+                "↑↓ 换台    OK/← 频道列表    菜单键 设置    返回 返回首页"
+            },
             color = Color(0x99FFFFFF),
             fontSize = 13.sp,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 30.dp, bottom = 22.dp)
