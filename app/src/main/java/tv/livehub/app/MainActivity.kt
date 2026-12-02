@@ -411,7 +411,11 @@ private fun TvLiveScreen(
         }
 
         Text(
-            text = "↑↓ 换台    ← 频道列表    OK 信息    菜单键 设置    返回 返回首页",
+            text = if (selectedChannel.playMode == "webpage") {
+                "方向键/确定：网页操作    菜单键：频道目录    频道+/-：切换入口    返回：首页"
+            } else {
+                "↑↓ 换台    ← 频道列表    OK 信息    菜单键 设置    返回 返回首页"
+            },
             color = Color(0x99FFFFFF),
             fontSize = 13.sp,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 30.dp, bottom = 22.dp)
@@ -766,6 +770,7 @@ private fun ChannelInfoOverlay(
         Text(
             when {
                 firstFrame -> "官方页面 · 已检测到视频首帧"
+                channel.playMode == "webpage" && channel.needLogin -> "官方网站已打开 · 可能需要登录后观看"
                 channel.playMode == "webpage" -> "官方网站已打开 · 播放由网页管理"
                 else -> "官方页面入口 · 播放待验证"
             },

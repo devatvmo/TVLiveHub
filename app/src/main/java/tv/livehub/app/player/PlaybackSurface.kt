@@ -250,7 +250,11 @@ private fun ConfigDrivenWebViewSurface(
                     )
                 }
             )
-            addJavascriptInterface(bridge, "main")
+            // The native bridge is only needed by app-injected adapter/template scripts.
+            // Original website pages receive no unnecessary app JavaScript interface.
+            if (channel.playMode != "webpage") {
+                addJavascriptInterface(bridge, "main")
+            }
             // in-page-switch 平台的 FIRST_FRAME_PROBE 通过 TVLiveBridge 回报首帧。
             // 必须与 main 同时注册，否则探针找到 video 后无处回调，永远停在等待页。
             addJavascriptInterface(FirstFrameBridge { frameCallback(); loading = false }, "TVLiveBridge")
