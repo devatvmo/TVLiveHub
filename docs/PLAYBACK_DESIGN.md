@@ -1,42 +1,47 @@
 # 播放与换台技术设计
 
-## 1. 播放会话原则
-任意时刻只允许一个活动播放会话。界面通过单一 PlaybackSurface 管理当前频道，频道变化时销毁旧会话并创建新会话。
+## 1. 总体原则
+- 默认使用 Android 系统原生 WebView 承载电视台官方公开直播网页。
+- 优先让官网自身播放器、频道选择、登录和全屏控件按原有逻辑工作；不为接入一个网站而先提取视频流或重做播放器。
+- Media3 仅作为明确授权直连媒体资源的辅助引擎，不是网页接入的前置条件。
+- 网站专用 adapter 是增强层，不是每个官方网站都必须具备的依赖。
 
-## 2. 状态机
-IDLE → SWITCHING → PREPARING → WAITING_FIRST_FRAME → PLAYING
-任何阶段均可进入 ERROR；重试重新开始 PREPARING。
+## 2. 三种网页接入模式
+- `webpage`：原站网页模式。直接加载平台官方直播页，不注入站点脚本；页面自己的频道菜单和播放器由网站控制。适合先把官方平台整体纳入应用。
+- `direct-url`：频道有独立官方直播网页时，逐频道打开；仅在确有必要时使用轻量模板辅助页面。
+- `in-page-switch`：只有需要统一应用内切台、且官网网页结构已经验证可控时，才加载专用 adapter。
 
-## 3. Media3
-- 创建 ExoPlayer 时 volume=0。
-- 设置 MediaItem、prepare 并开始准备播放。
-- Player.Listener.onRenderedFirstFrame 是首帧确认事件。
-- 首帧回调后恢复音量并通知界面隐藏占位层。
-- onPlayerError 立即静音并上报错误。
-- dispose 时先 volume=0，再 stop、removeListener、release。
+## 3. 官方域名和导航
+- 每个平台通过 manifest 的 `matchHosts` 声明官方主框架允许跳转的域名。
+- 频道原始 URL 的 host 自动加入许可集合；不需要在播放器源码中维护所有电视台域名。
+- 页面主框架仅允许 HTTPS；陕西等明确登记的官方 HTTP 页面沿用专门白名单例外。
+- 子资源与 iframe 由 WebView 正常加载；不读取、不代理、不下载媒体流。
+- SSL 证书错误必须取消，不得忽略证书验证。
 
-## 4. WebView
-- 只允许官方 HTTPS 顶层域名。
-- 禁止文件访问、混合内容；SSL 错误必须 cancel。
-- 旧 WebView dispose 时先对页面 video 元素 pause/mute，再 onPause、stopLoading、about:blank、destroy。
-- 页面 onPageFinished 只表示网页加载完成，不表示视频首帧。
-- 注入 video 元素探测脚本；在 videoWidth/videoHeight 有效且 requestVideoFrameCallback 回调发生后才通知宿主首帧。
-- 仅能探测当前文档内的视频元素。跨域 iframe、DRM 或自定义播放器可能无法暴露首帧，必须保留等待/错误提示，不得伪造成功。
+## 4. 播放会话原则
+任意时刻只允许一个活动播放会话。频道变化时销毁旧会话并创建新会话，旧 WebView 先静音/停止，再加载新页面。
 
-## 5. 快速换台
-- 频道索引由 UI 单一状态管理。
-- 每次切换更新 selectedChannel。
-- Compose key 使用 channelId + reloadToken，触发旧播放组件 dispose。
-- 旧组件 dispose 停止音频和释放资源。
-- 新组件在首帧前保持静态占位层。
-- 若未来引入异步直连源解析，必须增加递增 generationId，回调时检查是否仍为最新请求。
+## 5. WebView 生命周期和状态
+- 页面加载完成与视频首帧是两个不同事件。
+- `webpage` 模式在官方页面加载完成后撤掉应用加载遮罩；网站内部播放器继续自行加载，不因跨域 iframe 无法探测首帧而挡住原站页面。
+- 能访问到同文档 HTMLVideoElement 时，使用视频帧探针回报首帧；跨域 iframe、DRM 或自定义播放器可能无法探测，不能伪造首帧成功。
+- 旧 WebView dispose 时尽力 pause/mute 视频，再 onPause、stopLoading、about:blank、移除桥接并 destroy。
 
-## 6. 音频安全
-Media3 在首帧前强制静音。WebView 通过页面视频元素脚本尽早静音并在首帧后解除静音；若网页将视频放在跨域 iframe 内，宿主可能无法保证首帧前静音，该页面不应在未实测通过前进入正式可播放频道列表。
+## 6. 频道与网站适配
+- `webpageEntry=true` 的平台会额外生成一个“打开官方网站直播页”频道入口，用户可以直接使用网站原生交互。
+- 入口使用平台的 `homeUrl` 和 `matchHosts`；有登录要求时沿用 `needLogin` 标记。
+- 先通过原站网页模式纳入平台；只有用户确实需要统一频道表、统一切台或原站遥控器操作无法使用时，才开发该站专用 adapter。
+- 不因 adapter 未识别频道而隐藏原站入口。
 
-## 7. 关键验收
+## 7. Media3
+- 仅用于明确授权的公开直连 HLS/DASH 资源。
+- 创建 ExoPlayer 时 volume=0；`onRenderedFirstFrame` 后再恢复音量。
+- 出错立即静音并上报；dispose 时先静音，再 stop/release。
+
+## 8. 关键验收
+- 所有原站网页入口均可从统一首页打开。
+- 官方页面加载完成后，即使视频帧位于跨域 iframe 内，也不会被应用加载遮罩永久覆盖。
 - 旧频道声音立即停止。
-- 新频道首帧前不显示旧画面。
-- 首帧事件之前不恢复新频道声音。
-- 快速切换最终落在最后选择的频道。
-- 任何加载失败都保留可操作界面。
+- 原站自己的频道切换与全屏控件仍可使用。
+- 外部非许可主框架导航不会被应用内静默接管。
+- GitHub Actions 构建成功不代表真实电视设备播放验收成功。
