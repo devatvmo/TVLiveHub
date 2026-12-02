@@ -150,6 +150,7 @@ private fun TvLiveScreen(
     var infoVisible by remember { mutableStateOf(true) }
     var reloadToken by remember { mutableIntStateOf(0) }
     var firstFrame by remember(selectedIndex, reloadToken) { mutableStateOf(false) }
+    var pageReady by remember(selectedIndex, reloadToken) { mutableStateOf(false) }
     var playbackError by remember(selectedIndex, reloadToken) { mutableStateOf<String?>(null) }
     var noContentHint by remember(selectedIndex, reloadToken) { mutableStateOf(false) }
 
@@ -164,6 +165,7 @@ private fun TvLiveScreen(
     }
 
     val selectedChannel = channels[selectedIndex.coerceIn(channels.indices)]
+    val waitingForSurface = if (selectedChannel.playMode == "webpage") !pageReady else !firstFrame
     val rootFocusRequester = remember { FocusRequester() }
     val homeFocusRequester = remember { FocusRequester() }
     val drawerFocusRequester = remember { FocusRequester() }
@@ -340,16 +342,19 @@ private fun TvLiveScreen(
                 channel = selectedChannel,
                 modifier = Modifier.fillMaxSize(),
                 onFirstFrame = { firstFrame = true; playbackError = null; noContentHint = false },
-                onError = { message -> playbackError = message }
+                onError = { message -> playbackError = message },
+                onPageReady = { pageReady = true; playbackError = null; noContentHint = false }
             )
         }
 
-        LaunchedEffect(selectedChannel.id, reloadToken) {
-            delay(10000)
-            if (!firstFrame && playbackError == null) noContentHint = true
+        LaunchedEffect(selectedChannel.id, reloadToken, selectedChannel.playMode) {
+            if (selectedChannel.playMode != "webpage") {
+                delay(10000)
+                if (!firstFrame && playbackError == null) noContentHint = true
+            }
         }
 
-        if (!firstFrame) {
+        if (waitingForSurface) {
             WaitingOverlay(
                 channelName = selectedChannel.name,
                 error = playbackError,
@@ -358,7 +363,7 @@ private fun TvLiveScreen(
             )
         }
 
-        if (infoVisible || !firstFrame) {
+        if (infoVisible || waitingForSurface) {
             ChannelInfoOverlay(
                 channel = selectedChannel,
                 firstFrame = firstFrame,
@@ -748,7 +753,11 @@ private fun ChannelInfoOverlay(
     ) {
         Text(channel.name, color = Color.White, fontSize = 23.sp)
         Text(
-            if (firstFrame) "官方页面 · 已检测到视频首帧" else "官方页面入口 · 播放待验证",
+            when {
+                firstFrame -> "官方页面 · 已检测到视频首帧"
+                channel.playMode == "webpage" -> "官方网站已打开 · 播放由网页管理"
+                else -> "官方页面入口 · 播放待验证"
+            },
             color = if (firstFrame) Color(0xFF9FE2B2) else Color(0xFFFFD28A),
             fontSize = 13.sp
         )
@@ -842,7 +851,7 @@ private fun SettingsScreen(
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var selector by remember { mutableStateOf("#live-player video") }
-    var mode by remember { mutableStateOf("direct-url") }
+    var mode by remember { mutableStateOf("webpage") }
     var status by remember { mutableStateOf("") }
     val customChannels = channels.filter { it.isCustom }
 
@@ -855,7 +864,7 @@ private fun SettingsScreen(
     ) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("设置 · 添加直播源", color = Color.White, fontSize = 30.sp)
-            Text("填入官方直播页地址即可添加频道；direct-url 模式无需编写 JS。", color = SecondaryText, fontSize = 15.sp)
+            Text("默认 webpage：直接用系统 WebView 打开官方直播网页，不要求提取视频流或编写脚本。", color = SecondaryText, fontSize = 15.sp)
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -877,7 +886,7 @@ private fun SettingsScreen(
                 )
                 OutlinedTextField(
                     value = mode, onValueChange = { mode = it },
-                    label = { Text("模式: direct-url / in-page-switch") }, singleLine = true,
+                    label = { Text("模式: webpage / direct-url / in-page-switch") }, singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
             }
