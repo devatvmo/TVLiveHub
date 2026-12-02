@@ -156,7 +156,8 @@ private class FirstFrameBridge(
 private class MainBridge(
     private val onPlaying: () -> Unit,
     private val onVideoSize: (Int, Int) -> Unit,
-    private val onEnterFullscreen: () -> Unit
+    private val onEnterFullscreen: () -> Unit,
+    private val onLoadUrl: (String) -> Unit
 ) {
     @JavascriptInterface fun notifyPlaying() {
         Handler(Looper.getMainLooper()).post { onPlaying() }
@@ -168,8 +169,8 @@ private class MainBridge(
         Handler(Looper.getMainLooper()).post { onEnterFullscreen() }
     }
     @JavascriptInterface fun loadUrl(url: String) {
-        // EBC-style adapters may redirect through JS; handled by re-loading in the host.
-        Handler(Looper.getMainLooper()).post { onEnterFullscreen() }
+        // Only a manifest-trusted official top-level destination can be loaded by the bridge.
+        Handler(Looper.getMainLooper()).post { onLoadUrl(url) }
     }
 }
 
@@ -243,11 +244,23 @@ private fun ConfigDrivenWebViewSurface(
                 onPlaying = { frameCallback(); loading = false },
                 onVideoSize = { _, _ -> },
                 onEnterFullscreen = {
+                    // Play events can fire more than once: never toggle out of fullscreen here.
                     pageWebView.evaluateJavascript(
-                        "if(document.fullscreenElement){document.exitFullscreen();}else{" +
-                            "var v=document.querySelector('video');if(v&&v.requestFullscreen)v.requestFullscreen();}",
+                        "var v=document.querySelector('video');" +
+                            "if(v&&!document.fullscreenElement&&v.requestFullscreen)v.requestFullscreen();",
                         null
                     )
+                },
+                onLoadUrl = { target ->
+                    runCatching {
+                        val uri = android.net.Uri.parse(target)
+                        val host = uri.host?.lowercase()?.removePrefix("www.").orEmpty()
+                        val trusted = allowedHosts.any { host == it || host.endsWith(".$it") }
+                        val httpOnlyAllowed = uri.scheme == "http" &&
+                            HTTP_ONLY_HOSTS.any { host == it || host.endsWith(".$it") }
+                        val schemeAllowed = uri.scheme == "https" || httpOnlyAllowed
+                        if (trusted && schemeAllowed) pageWebView.loadUrl(uri.toString())
+                    }
                 }
             )
             // The native bridge is only needed by app-injected adapter/template scripts.
