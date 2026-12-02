@@ -231,7 +231,18 @@ private fun TvLiveScreen(
     // SideEffect refreshes the lambda after state changes without a null-listener gap.
     SideEffect {
         remoteController.onKey = { code ->
-            when (code) {
+            // Let the original broadcaster UI receive D-pad/OK keys in webpage mode.
+            // MENU opens the app-wide channel catalogue; CHANNEL_UP/DOWN switch app entries.
+            if (page == "live" && selectedChannel.playMode == "webpage" && !drawerOpen && !settingsOpen) {
+                when (code) {
+                    KeyEvent.KEYCODE_CHANNEL_UP -> { switchChannel(-1); true }
+                    KeyEvent.KEYCODE_CHANNEL_DOWN -> { switchChannel(1); true }
+                    KeyEvent.KEYCODE_MENU -> { openDrawer(); true }
+                    KeyEvent.KEYCODE_SETTINGS -> { settingsOpen = true; true }
+                    KeyEvent.KEYCODE_BACK -> { handleBack(); true }
+                    else -> false
+                }
+            } else when (code) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (page == "live") {
                     if (drawerOpen) drawerOpen = false else openDrawer()
                     true

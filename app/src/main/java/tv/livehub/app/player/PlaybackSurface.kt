@@ -225,8 +225,10 @@ private fun ConfigDrivenWebViewSurface(
     val webView = remember(channel.id) {
         WebView(context).apply {
             val pageWebView = this
-            isFocusable = false
-            isFocusableInTouchMode = false
+            // The original broadcaster page must be able to receive D-pad focus in webpage mode.
+            // Scripted modes keep WebView unfocusable so the app's controls remain in charge.
+            isFocusable = channel.playMode == "webpage"
+            isFocusableInTouchMode = channel.playMode == "webpage"
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
@@ -298,6 +300,9 @@ private fun ConfigDrivenWebViewSurface(
                     if (channel.playMode == "webpage") {
                         // Original website mode leaves the broadcaster's page and native player in control.
                         loading = false
+                        view.isFocusable = true
+                        view.isFocusableInTouchMode = true
+                        view.requestFocus()
                         pageReadyCallback()
                         view.evaluateJavascript(FIRST_FRAME_PROBE, null)
                     } else if (channel.playMode == "direct-url") {
