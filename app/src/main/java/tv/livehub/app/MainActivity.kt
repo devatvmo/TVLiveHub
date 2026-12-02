@@ -151,6 +151,16 @@ private fun TvLiveScreen(
     var playbackError by remember(selectedIndex, reloadToken) { mutableStateOf<String?>(null) }
     var noContentHint by remember(selectedIndex, reloadToken) { mutableStateOf(false) }
 
+    fun switchChannel(step: Int) {
+        if (channels.isEmpty()) return
+        selectedIndex = (selectedIndex + step + channels.size) % channels.size
+        reloadToken++
+        firstFrame = false
+        playbackError = null
+        noContentHint = false
+        infoVisible = true
+    }
+
     val selectedChannel = channels[selectedIndex.coerceIn(channels.indices)]
     val rootFocusRequester = remember { FocusRequester() }
     val homeFocusRequester = remember { FocusRequester() }
@@ -226,20 +236,12 @@ private fun TvLiveScreen(
                     switchDrawerCategory(1)
                     true
                 } else false
-                KeyEvent.KEYCODE_DPAD_UP -> if (page == "live") {
-                    if (drawerOpen) moveDrawerFocus(-1)
-                    else {
-                        selectedIndex = (selectedIndex - 1 + channels.size) % channels.size
-                        reloadToken++; firstFrame = false; playbackError = null; noContentHint = false; infoVisible = true
-                    }
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> if (page == "live") {
+                    if (drawerOpen) moveDrawerFocus(-1) else switchChannel(-1)
                     true
                 } else false
-                KeyEvent.KEYCODE_DPAD_DOWN -> if (page == "live") {
-                    if (drawerOpen) moveDrawerFocus(1)
-                    else {
-                        selectedIndex = (selectedIndex + 1) % channels.size
-                        reloadToken++; firstFrame = false; playbackError = null; noContentHint = false; infoVisible = true
-                    }
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> if (page == "live") {
+                    if (drawerOpen) moveDrawerFocus(1) else switchChannel(1)
                     true
                 } else false
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (page == "live" && drawerOpen) {
@@ -592,7 +594,7 @@ private fun HomeScreen(
                                 border = if (focused) BorderStroke(2.dp, Color(0xFF79B9FF))
                                     else BorderStroke(1.dp, Color(0xFF29445F)),
                                 shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.weight(1f).height(126.dp)
+                                modifier = Modifier.weight(1f).height(108.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxSize().padding(horizontal = 17.dp, vertical = 15.dp),
@@ -612,16 +614,13 @@ private fun HomeScreen(
                                         )
                                     }
                                     Spacer(Modifier.width(14.dp))
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                                        Text(channel.name, color = Color.White, fontSize = 19.sp, maxLines = 1)
-                                        Spacer(Modifier.height(7.dp))
-                                        Text(
-                                            if (isPlaying) "正在观看" else channel.group.ifBlank { "官方直播" },
-                                            color = if (isPlaying) Color(0xFF9DD0FF) else SecondaryText,
-                                            fontSize = 13.sp,
-                                            maxLines = 1
-                                        )
-                                    }
+                                    Text(
+                                        channel.name,
+                                        modifier = Modifier.weight(1f),
+                                        color = Color.White,
+                                        fontSize = 20.sp,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }
