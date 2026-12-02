@@ -445,14 +445,23 @@ function verifyThreeTierClassification(manifest) {
     return { pass: 0, fail: 1, lines: ['✗ 央视/卫视平台配置缺失'] };
   }
 
-  // 1) 央视补全 CCTV-1~17
+  // 1) 央视频仍保留 CCTV-1~17；另有央视网独立网页频道入口。
   const ids = cctv.channels.map(c => c.id);
   const missingCctv = [];
   for (let i = 1; i <= 17; i++) if (!ids.includes('CCTV-' + i)) missingCctv.push('CCTV-' + i);
   if (cctv.channels.length === 17 && missingCctv.length === 0) {
-    pass++; lines.push('✓ 央视频已补全 CCTV-1~17 共 17 个频道');
+    pass++; lines.push('✓ 央视频保留 CCTV-1~17 共 17 个频道');
   } else {
     fail++; lines.push(`✗ 央视频频道不全: ${cctv.channels.length} 个, 缺 ${missingCctv.join(',')}`);
+  }
+  const cctvWeb = manifest.platforms.find(p => p.id === 'cctv-web');
+  const cctvWebNames = cctvWeb?.channels?.map(c => c.displayName) || [];
+  const cctvWebMissing = ['CCTV-5+ 体育赛事','CCTV-4 中文国际（欧）','CCTV-4 中文国际（美）']
+    .filter(name => !cctvWebNames.includes(name));
+  if (cctvWeb && cctvWeb.playMode === 'webpage' && cctvWeb.channels.length === 20 && !cctvWebMissing.length) {
+    pass++; lines.push('✓ 央视网独立网页入口包含 20 个频道（含 CCTV-5+、CCTV-4 欧/美）');
+  } else {
+    fail++; lines.push(`✗ 央视网独立频道入口异常，缺少: ${cctvWebMissing.join(',')}`);
   }
 
   // 2) Keep all listed official satellite sources; omit the two deferred regions.

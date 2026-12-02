@@ -490,7 +490,7 @@ private fun HomeScreen(
     val currentProvince = provinces[selectedProvinceIndex.coerceIn(provinces.indices)]
     val provinceChannels = remember(channels, currentProvince) {
         channels.mapIndexed { index, channel -> index to channel }
-            .filter { it.second.province == currentProvince }
+            .filter { it.second.province.ifBlank { "其他" } == currentProvince }
     }
     val rows = provinceChannels.chunked(columns)
     val listState = rememberLazyListState()
