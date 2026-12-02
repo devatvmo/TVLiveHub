@@ -1,5 +1,5 @@
 {
-  "_comment": "官方平台清单。webpageEntry=true 会自动增加一个原站网页入口；优先直接用 Android System WebView 承载原站。只有需要统一换台时才配置专用 adapter。",
+  "_comment": "官方直播平台目录。网页模式直接打开原站；in-page-switch 仅用于已验证可统一切换的站点。各平台保留原站入口和可用备用来源。",
   "version": 2,
   "_changelog": "v4: 恢复央视频卫视列表中此前因存在省级平台而被隐藏的官方频道；保留多来源，不再因接入省级台而屏蔽央视频来源。天津、重庆暂不纳入当前接入范围。",
   "defaults": {
@@ -119,6 +119,181 @@
       "webpageEntryName": "打开官方网站直播页"
     },
     {
+      "id": "cctv-web",
+      "name": "央视网",
+      "playMode": "webpage",
+      "homeUrl": "https://tv.cctv.com/live/cctv1/",
+      "matchHosts": [
+        "cctv.com",
+        "cntv.cn"
+      ],
+      "icon": "https://tv.cctv.com/favicon.ico",
+      "needLogin": false,
+      "namespace": "CCTVWeb",
+      "channels": [
+        {
+          "id": "CCTV-1",
+          "name": "CCTV-1 综合",
+          "displayName": "CCTV-1 综合",
+          "urls": [
+            "https://tv.cctv.com/live/cctv1/"
+          ]
+        },
+        {
+          "id": "CCTV-2",
+          "name": "CCTV-2 财经",
+          "displayName": "CCTV-2 财经",
+          "urls": [
+            "https://tv.cctv.com/live/cctv2/"
+          ]
+        },
+        {
+          "id": "CCTV-3",
+          "name": "CCTV-3 综艺",
+          "displayName": "CCTV-3 综艺",
+          "urls": [
+            "https://tv.cctv.com/live/cctv3/"
+          ]
+        },
+        {
+          "id": "CCTV-4",
+          "name": "CCTV-4 中文国际（亚）",
+          "displayName": "CCTV-4 中文国际（亚）",
+          "urls": [
+            "https://tv.cctv.com/live/cctv4/"
+          ]
+        },
+        {
+          "id": "CCTV-5",
+          "name": "CCTV-5 体育",
+          "displayName": "CCTV-5 体育",
+          "urls": [
+            "https://tv.cctv.com/live/cctv5/"
+          ]
+        },
+        {
+          "id": "CCTV-6",
+          "name": "CCTV-6 电影",
+          "displayName": "CCTV-6 电影",
+          "urls": [
+            "https://tv.cctv.com/live/cctv6/"
+          ]
+        },
+        {
+          "id": "CCTV-7",
+          "name": "CCTV-7 国防军事",
+          "displayName": "CCTV-7 国防军事",
+          "urls": [
+            "https://tv.cctv.com/live/cctv7/"
+          ]
+        },
+        {
+          "id": "CCTV-8",
+          "name": "CCTV-8 电视剧",
+          "displayName": "CCTV-8 电视剧",
+          "urls": [
+            "https://tv.cctv.com/live/cctv8/"
+          ]
+        },
+        {
+          "id": "CCTV-9",
+          "name": "CCTV-9 纪录",
+          "displayName": "CCTV-9 纪录",
+          "urls": [
+            "https://tv.cctv.com/live/cctvjilu"
+          ]
+        },
+        {
+          "id": "CCTV-10",
+          "name": "CCTV-10 科教",
+          "displayName": "CCTV-10 科教",
+          "urls": [
+            "https://tv.cctv.com/live/cctv10/"
+          ]
+        },
+        {
+          "id": "CCTV-11",
+          "name": "CCTV-11 戏曲",
+          "displayName": "CCTV-11 戏曲",
+          "urls": [
+            "https://tv.cctv.com/live/cctv11/"
+          ]
+        },
+        {
+          "id": "CCTV-12",
+          "name": "CCTV-12 社会与法",
+          "displayName": "CCTV-12 社会与法",
+          "urls": [
+            "https://tv.cctv.com/live/cctv12/"
+          ]
+        },
+        {
+          "id": "CCTV-13",
+          "name": "CCTV-13 新闻",
+          "displayName": "CCTV-13 新闻",
+          "urls": [
+            "https://tv.cctv.com/live/cctv13/"
+          ]
+        },
+        {
+          "id": "CCTV-14",
+          "name": "CCTV-14 少儿",
+          "displayName": "CCTV-14 少儿",
+          "urls": [
+            "https://tv.cctv.com/live/cctvchild"
+          ]
+        },
+        {
+          "id": "CCTV-15",
+          "name": "CCTV-15 音乐",
+          "displayName": "CCTV-15 音乐",
+          "urls": [
+            "https://tv.cctv.com/live/cctv15/"
+          ]
+        },
+        {
+          "id": "CCTV-16",
+          "name": "CCTV-16 奥林匹克",
+          "displayName": "CCTV-16 奥林匹克",
+          "urls": [
+            "https://tv.cctv.com/live/cctv16/"
+          ]
+        },
+        {
+          "id": "CCTV-17",
+          "name": "CCTV-17 农业农村",
+          "displayName": "CCTV-17 农业农村",
+          "urls": [
+            "https://tv.cctv.com/live/cctv17/"
+          ]
+        },
+        {
+          "id": "CCTV-5PLUS",
+          "name": "CCTV-5+ 体育赛事",
+          "displayName": "CCTV-5+ 体育赛事",
+          "urls": [
+            "https://tv.cctv.com/live/cctv5plus/"
+          ]
+        },
+        {
+          "id": "CCTV-4-EU",
+          "name": "CCTV-4 中文国际（欧）",
+          "displayName": "CCTV-4 中文国际（欧）",
+          "urls": [
+            "https://tv.cctv.com/live/cctveurope"
+          ]
+        },
+        {
+          "id": "CCTV-4-US",
+          "name": "CCTV-4 中文国际（美）",
+          "displayName": "CCTV-4 中文国际（美）",
+          "urls": [
+            "https://tv.cctv.com/live/cctvamerica/"
+          ]
+        }
+      ]
+    },
+    {
       "id": "satellite",
       "name": "卫视",
       "playMode": "in-page-switch",
@@ -131,7 +306,7 @@
       "namespace": "TVLive",
       "icon": "https://www.yangshipin.cn/favicon.ico",
       "needLogin": false,
-      "_comment": "省级卫视单列：只收没有独立省级平台的卫视；已有省级平台的 15 家（北京/内蒙古/云南/贵州/山东/福建/山西/吉林/黑龙江/海南/湖北/陕西/甘肃/新疆/宁夏）走各自地方台，不在这里显示。复用央视频 Tab2，按 GB/T 2260 省级排名排列。",
+      "_comment": "央视频卫视来源全部保留；即使对应省份也接入地方广电，仍保留央视频作为备用官方来源。天津、重庆暂不纳入当前接入范围。",
       "channels": [
         {
           "id": "北京卫视",
