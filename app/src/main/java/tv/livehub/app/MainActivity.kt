@@ -13,6 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -422,8 +424,14 @@ private fun HomeScreen(
     var selectedProvinceIndex by remember(selectedIndex) {
         mutableIntStateOf(provinces.indexOf(channels[selectedIndex].province).coerceAtLeast(0))
     }
+    var provinceFocusIndex by remember { mutableIntStateOf(selectedProvinceIndex) }
+    var showAllProvinces by remember { mutableStateOf(false) }
     var focusedChannelIndex by remember { mutableIntStateOf(0) }
     var tabsFocused by remember { mutableStateOf(true) }
+    val visibleProvinceCount = if (showAllProvinces) provinces.size else minOf(16, provinces.size)
+    val hasMoreProvinces = !showAllProvinces && provinces.size > 16
+    val provinceGridItemCount = visibleProvinceCount + if (hasMoreProvinces) 1 else 0
+    val provinceRows = (0 until provinceGridItemCount).toList().chunked(columns)
     val currentProvince = provinces[selectedProvinceIndex.coerceIn(provinces.indices)]
     val provinceChannels = remember(channels, currentProvince) {
         channels.mapIndexed { index, channel -> index to channel }
@@ -431,11 +439,19 @@ private fun HomeScreen(
     }
     val rows = provinceChannels.chunked(columns)
     val listState = rememberLazyListState()
-    val provinceTabListState = rememberLazyListState()
+    val provinceScrollState = rememberScrollState()
 
-    LaunchedEffect(selectedProvinceIndex) {
-        if (provinces.isNotEmpty()) {
-            provinceTabListState.animateScrollToItem(selectedProvinceIndex.coerceIn(provinces.indices))
+    fun selectProvinceFocus(index: Int) {
+        provinceFocusIndex = index.coerceIn(0, provinceGridItemCount - 1)
+        if (provinceFocusIndex < provinces.size) {
+            selectedProvinceIndex = provinceFocusIndex
+            focusedChannelIndex = 0
+        }
+    }
+
+    LaunchedEffect(provinceFocusIndex, tabsFocused, showAllProvinces) {
+        if (tabsFocused && showAllProvinces) {
+            provinceScrollState.animateScrollTo(provinceFocusIndex / columns * 46)
         }
     }
     LaunchedEffect(selectedProvinceIndex, focusedChannelIndex, tabsFocused) {
@@ -455,20 +471,19 @@ private fun HomeScreen(
                 when (event.key) {
                     Key.DirectionLeft -> {
                         if (tabsFocused) {
-                            selectedProvinceIndex = (selectedProvinceIndex - 1 + provinces.size) % provinces.size
-                            focusedChannelIndex = 0
+                            val rowStart = (provinceFocusIndex / columns) * columns
+                            selectProvinceFocus(if (provinceFocusIndex == rowStart) minOf(rowStart + columns - 1, provinceGridItemCount - 1) else provinceFocusIndex - 1)
                         } else {
                             val rowStart = (focusedChannelIndex / columns) * columns
-                            focusedChannelIndex = if (focusedChannelIndex == rowStart) {
-                                minOf(rowStart + columns - 1, provinceChannels.lastIndex)
-                            } else focusedChannelIndex - 1
+                            focusedChannelIndex = if (focusedChannelIndex == rowStart) minOf(rowStart + columns - 1, provinceChannels.lastIndex) else focusedChannelIndex - 1
                         }
                         true
                     }
                     Key.DirectionRight -> {
                         if (tabsFocused) {
-                            selectedProvinceIndex = (selectedProvinceIndex + 1) % provinces.size
-                            focusedChannelIndex = 0
+                            val rowStart = (provinceFocusIndex / columns) * columns
+                            val rowEnd = minOf(rowStart + columns - 1, provinceGridItemCount - 1)
+                            selectProvinceFocus(if (provinceFocusIndex >= rowEnd) rowStart else provinceFocusIndex + 1)
                         } else {
                             val rowStart = (focusedChannelIndex / columns) * columns
                             val rowEnd = minOf(rowStart + columns - 1, provinceChannels.lastIndex)
@@ -477,113 +492,122 @@ private fun HomeScreen(
                         true
                     }
                     Key.DirectionUp -> {
-                        if (tabsFocused) true
-                        else if (focusedChannelIndex < columns) {
+                        if (tabsFocused) {
+                            if (provinceFocusIndex >= columns) selectProvinceFocus(provinceFocusIndex - columns)
+                        } else if (focusedChannelIndex < columns) {
                             tabsFocused = true
-                            true
-                        } else {
-                            focusedChannelIndex -= columns
-                            true
-                        }
+                            provinceFocusIndex = selectedProvinceIndex
+                        } else focusedChannelIndex -= columns
+                        true
                     }
                     Key.DirectionDown -> {
                         if (tabsFocused) {
-                            tabsFocused = false
-                            focusedChannelIndex = 0
-                        } else {
-                            if (focusedChannelIndex + columns < provinceChannels.size) focusedChannelIndex += columns
+                            if (provinceFocusIndex + columns < provinceGridItemCount) selectProvinceFocus(provinceFocusIndex + columns)
+                            else {
+                                tabsFocused = false
+                                focusedChannelIndex = 0
+                            }
+                        } else if (focusedChannelIndex + columns < provinceChannels.size) {
+                            focusedChannelIndex += columns
                         }
                         true
                     }
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                         if (tabsFocused) {
-                            tabsFocused = false
-                            focusedChannelIndex = 0
-                        } else {
-                            provinceChannels.getOrNull(focusedChannelIndex)?.first?.let(onOpenLive)
-                        }
+                            if (hasMoreProvinces && provinceFocusIndex == provinces.size.coerceAtMost(16)) {
+                                showAllProvinces = true
+                                provinceFocusIndex = 16
+                            } else {
+                                tabsFocused = false
+                                focusedChannelIndex = 0
+                            }
+                        } else provinceChannels.getOrNull(focusedChannelIndex)?.first?.let(onOpenLive)
                         true
                     }
                     else -> false
                 }
             }
     ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 20.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(58.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier.size(42.dp).background(Accent, RoundedCornerShape(14.dp)),
+                    modifier = Modifier.size(38.dp).background(Accent, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
-                ) {
-                    Text("▶", color = Color(0xFF071525), fontSize = 20.sp)
-                }
-                Spacer(Modifier.width(13.dp))
+                ) { Text("▶", color = Color(0xFF071525), fontSize = 17.sp) }
+                Spacer(Modifier.width(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("网页通用播放器", color = Color.White, fontSize = 25.sp)
-                    Text("广电官方直播", color = SecondaryText, fontSize = 12.sp)
+                    Text("网页通用播放器", color = Color.White, fontSize = 21.sp)
+                    Text("广电官方直播", color = SecondaryText, fontSize = 11.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("首页", color = Color.White, fontSize = 17.sp)
-                Spacer(Modifier.width(26.dp))
-                Text("⚙ 设置", color = SecondaryText, fontSize = 17.sp)
+                Text("首页", color = Color.White, fontSize = 15.sp)
+                Spacer(Modifier.width(22.dp))
+                Text("⚙ 设置", color = SecondaryText, fontSize = 15.sp)
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text("选择省份", color = Color.White, fontSize = 25.sp)
-                    Text("按地区浏览官方电视台", color = SecondaryText, fontSize = 14.sp)
+                    Text("选择省份", color = Color.White, fontSize = 21.sp)
+                    Text("按地区浏览官方电视台", color = SecondaryText, fontSize = 12.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("${provinces.size} 个地区", color = SecondaryText, fontSize = 14.sp)
+                Text("${provinces.size} 个地区", color = SecondaryText, fontSize = 12.sp)
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
 
-            LazyRow(
-                state = provinceTabListState,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Column(
                 modifier = Modifier.fillMaxWidth()
+                    .then(if (showAllProvinces) Modifier.heightIn(max = 210.dp).verticalScroll(provinceScrollState) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                itemsIndexed(provinces, key = { _, province -> province }) { index, province ->
-                    val selected = selectedProvinceIndex == index
-                    val focused = tabsFocused && selected
-                    Surface(
-                        color = if (selected) Color(0xFF176FC2) else Color(0xFF1B3550),
-                        border = if (focused) BorderStroke(2.dp, Color(0xFF8BC5FF)) else null,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.width(112.dp).height(46.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(province, color = if (selected) Color.White else Color(0xFFD3E1F0), fontSize = 17.sp)
+                provinceRows.forEachIndexed { rowIndex, row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        row.forEach { itemIndex ->
+                            val isMore = hasMoreProvinces && itemIndex == provinces.size.coerceAtMost(16)
+                            val selected = !isMore && selectedProvinceIndex == itemIndex
+                            val focused = tabsFocused && provinceFocusIndex == itemIndex
+                            val label = if (isMore) "更多省份" else provinceShortName(provinces[itemIndex])
+                            Surface(
+                                color = if (selected) Color(0xFF176FC2) else Color(0xFF1B3550),
+                                border = if (focused) BorderStroke(2.dp, Color(0xFF8BC5FF)) else null,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f).height(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(label, color = if (selected || focused) Color.White else Color(0xFFD3E1F0), fontSize = 15.sp)
+                                }
+                            }
                         }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("$currentProvince · 电视直播", color = Color.White, fontSize = 22.sp)
-                Spacer(Modifier.width(12.dp))
-                Text("${provinceChannels.size} 个频道", color = SecondaryText, fontSize = 14.sp)
+                Text("$currentProvince · 电视直播", color = Color.White, fontSize = 19.sp)
+                Spacer(Modifier.width(10.dp))
+                Text("${provinceChannels.size} 个频道", color = SecondaryText, fontSize = 12.sp)
                 Spacer(Modifier.weight(1f))
-                Text("官方频道", color = Color(0xFF8FBCE8), fontSize = 13.sp)
+                Text("官方频道", color = Color(0xFF8FBCE8), fontSize = 12.sp)
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
             LazyColumn(
                 state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 itemsIndexed(rows, key = { index, _ -> "channel-row-$index" }) { rowIndex, rowChannels ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                         rowChannels.forEachIndexed { columnIndex, entry ->
                             val (globalIndex, channel) = entry
                             val localIndex = rowIndex * columns + columnIndex
                             val focused = !tabsFocused && focusedChannelIndex == localIndex
-                            val isPlaying = globalIndex == selectedIndex
                             val logoText = when {
                                 channel.name.startsWith("CCTV-") -> channel.name.removePrefix("CCTV-").take(2)
                                 channel.name.startsWith("CCTV") -> "CCTV"
@@ -591,36 +615,25 @@ private fun HomeScreen(
                             }
                             Surface(
                                 color = if (focused) Color(0xFF174E80) else Color(0xFF152C43),
-                                border = if (focused) BorderStroke(2.dp, Color(0xFF79B9FF))
-                                    else BorderStroke(1.dp, Color(0xFF29445F)),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.weight(1f).height(108.dp)
+                                border = if (focused) BorderStroke(2.dp, Color(0xFF79B9FF)) else BorderStroke(1.dp, Color(0xFF29445F)),
+                                shape = RoundedCornerShape(13.dp),
+                                modifier = Modifier.weight(1f).height(92.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxSize().padding(horizontal = 17.dp, vertical = 15.dp),
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(
-                                        modifier = Modifier.size(54.dp).background(
+                                        modifier = Modifier.size(42.dp).background(
                                             if (focused) Color(0xFF286FAE) else Color(0xFF223F5B),
-                                            RoundedCornerShape(15.dp)
+                                            RoundedCornerShape(12.dp)
                                         ),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(
-                                            logoText,
-                                            color = Color(0xFFE5F2FF),
-                                            fontSize = if (logoText.length > 3) 13.sp else 20.sp
-                                        )
+                                        Text(logoText, color = Color(0xFFE5F2FF), fontSize = if (logoText.length > 3) 11.sp else 16.sp)
                                     }
-                                    Spacer(Modifier.width(14.dp))
-                                    Text(
-                                        channel.name,
-                                        modifier = Modifier.weight(1f),
-                                        color = Color.White,
-                                        fontSize = 20.sp,
-                                        maxLines = 1
-                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(channel.name, modifier = Modifier.weight(1f), color = Color.White, fontSize = 16.sp, maxLines = 1)
                                 }
                             }
                         }
@@ -629,23 +642,61 @@ private fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Row(
-                modifier = Modifier.fillMaxWidth().background(Color(0xFF0D1D2D), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().background(Color(0xFF0D1D2D), RoundedCornerShape(9.dp))
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    if (tabsFocused) "← → 选择地区     ↓ / 确定 浏览频道"
-                    else "方向键选择频道     ↑ 返回地区     确定播放",
+                    if (tabsFocused) "方向键选择省份     ↓ / 确定 浏览频道"
+                    else "方向键选择频道     ↑ 返回省份     确定播放",
                     color = Color(0xFFB7C9DC),
-                    fontSize = 13.sp
+                    fontSize = 11.sp
                 )
                 Spacer(Modifier.weight(1f))
-                Text("${channels.size} 个频道资源", color = Color(0xFF829BB4), fontSize = 12.sp)
+                Text("${channels.size} 个频道资源", color = Color(0xFF829BB4), fontSize = 10.sp)
             }
         }
     }
+}
+
+private fun provinceShortName(name: String): String = when (name) {
+    "北京" -> "京"
+    "上海" -> "沪"
+    "天津" -> "津"
+    "重庆" -> "渝"
+    "河北" -> "冀"
+    "山西" -> "晋"
+    "内蒙古" -> "蒙"
+    "辽宁" -> "辽"
+    "吉林" -> "吉"
+    "黑龙江" -> "黑"
+    "江苏" -> "苏"
+    "浙江" -> "浙"
+    "安徽" -> "皖"
+    "福建" -> "闽"
+    "江西" -> "赣"
+    "山东" -> "鲁"
+    "河南" -> "豫"
+    "湖北" -> "鄂"
+    "湖南" -> "湘"
+    "广东" -> "粤"
+    "广西" -> "桂"
+    "海南" -> "琼"
+    "四川" -> "川"
+    "贵州" -> "黔"
+    "云南" -> "滇"
+    "西藏" -> "藏"
+    "陕西" -> "陕"
+    "甘肃" -> "甘"
+    "青海" -> "青"
+    "宁夏" -> "宁"
+    "新疆" -> "新"
+    "台湾" -> "台"
+    "香港" -> "港"
+    "澳门" -> "澳"
+    else -> name.take(2)
 }
 
 @Composable

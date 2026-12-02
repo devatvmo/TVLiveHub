@@ -10,8 +10,8 @@ android {
         applicationId = "tv.livehub.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 19
-        versionName = "0.3.0-alpha.17"
+        versionCode = 20
+        versionName = "0.3.0-alpha.18"
     }
     buildFeatures { compose = true }
     compileOptions {
