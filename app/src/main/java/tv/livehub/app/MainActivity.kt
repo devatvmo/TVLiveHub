@@ -415,8 +415,11 @@ private fun HomeScreen(
     focusRequester: FocusRequester,
     onOpenLive: (Int) -> Unit
 ) {
+    val columns = 4
     val provinces = remember(channels) { channels.map { it.province }.distinct() }
-    var selectedProvinceIndex by remember(selectedIndex) { mutableIntStateOf(provinces.indexOf(channels[selectedIndex].province).coerceAtLeast(0)) }
+    var selectedProvinceIndex by remember(selectedIndex) {
+        mutableIntStateOf(provinces.indexOf(channels[selectedIndex].province).coerceAtLeast(0))
+    }
     var focusedChannelIndex by remember { mutableIntStateOf(0) }
     var tabsFocused by remember { mutableStateOf(true) }
     val currentProvince = provinces[selectedProvinceIndex.coerceIn(provinces.indices)]
@@ -424,17 +427,18 @@ private fun HomeScreen(
         channels.mapIndexed { index, channel -> index to channel }
             .filter { it.second.province == currentProvince }
     }
-    val rows = provinceChannels.chunked(3)
+    val rows = provinceChannels.chunked(columns)
     val listState = rememberLazyListState()
     val provinceTabListState = rememberLazyListState()
 
     LaunchedEffect(selectedProvinceIndex) {
-        if (provinces.isNotEmpty()) provinceTabListState.animateScrollToItem(selectedProvinceIndex.coerceIn(provinces.indices))
+        if (provinces.isNotEmpty()) {
+            provinceTabListState.animateScrollToItem(selectedProvinceIndex.coerceIn(provinces.indices))
+        }
     }
-
     LaunchedEffect(selectedProvinceIndex, focusedChannelIndex, tabsFocused) {
         if (!tabsFocused && rows.isNotEmpty()) {
-            listState.animateScrollToItem((focusedChannelIndex / 3).coerceIn(rows.indices))
+            listState.animateScrollToItem((focusedChannelIndex / columns).coerceIn(rows.indices))
         }
     }
 
@@ -452,8 +456,10 @@ private fun HomeScreen(
                             selectedProvinceIndex = (selectedProvinceIndex - 1 + provinces.size) % provinces.size
                             focusedChannelIndex = 0
                         } else {
-                            val rowStart = (focusedChannelIndex / 3) * 3
-                            focusedChannelIndex = if (focusedChannelIndex == rowStart) minOf(rowStart + 2, provinceChannels.lastIndex) else focusedChannelIndex - 1
+                            val rowStart = (focusedChannelIndex / columns) * columns
+                            focusedChannelIndex = if (focusedChannelIndex == rowStart) {
+                                minOf(rowStart + columns - 1, provinceChannels.lastIndex)
+                            } else focusedChannelIndex - 1
                         }
                         true
                     }
@@ -462,19 +468,19 @@ private fun HomeScreen(
                             selectedProvinceIndex = (selectedProvinceIndex + 1) % provinces.size
                             focusedChannelIndex = 0
                         } else {
-                            val rowStart = (focusedChannelIndex / 3) * 3
-                            val rowEnd = minOf(rowStart + 2, provinceChannels.lastIndex)
+                            val rowStart = (focusedChannelIndex / columns) * columns
+                            val rowEnd = minOf(rowStart + columns - 1, provinceChannels.lastIndex)
                             focusedChannelIndex = if (focusedChannelIndex >= rowEnd) rowStart else focusedChannelIndex + 1
                         }
                         true
                     }
                     Key.DirectionUp -> {
                         if (tabsFocused) true
-                        else if (focusedChannelIndex < 3) {
+                        else if (focusedChannelIndex < columns) {
                             tabsFocused = true
                             true
                         } else {
-                            focusedChannelIndex -= 3
+                            focusedChannelIndex -= columns
                             true
                         }
                     }
@@ -483,7 +489,7 @@ private fun HomeScreen(
                             tabsFocused = false
                             focusedChannelIndex = 0
                         } else {
-                            if (focusedChannelIndex + 3 < provinceChannels.size) focusedChannelIndex += 3
+                            if (focusedChannelIndex + columns < provinceChannels.size) focusedChannelIndex += columns
                         }
                         true
                     }
@@ -500,22 +506,39 @@ private fun HomeScreen(
                 }
             }
     ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 34.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("TVLive", color = Color.White, fontSize = 34.sp)
-                Text("官方直播", color = Accent, fontSize = 18.sp)
-                // 版本自检：官方平台数 + 频道总数。旧包只显示 4 个平台，
-                // 用户一眼就能判断自己装的是不是最新 APK。
-                Text(
-                    "${provinces.size} 个平台 · ${channels.size} 个频道",
-                    color = SecondaryText,
-                    fontSize = 15.sp
-                )
+        Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(58.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier.size(42.dp).background(Accent, RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("▶", color = Color(0xFF071525), fontSize = 20.sp)
+                }
+                Spacer(Modifier.width(13.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("网页通用播放器", color = Color.White, fontSize = 25.sp)
+                    Text("广电官方直播", color = SecondaryText, fontSize = 12.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                Text("首页", color = Color.White, fontSize = 17.sp)
+                Spacer(Modifier.width(26.dp))
+                Text("⚙ 设置", color = SecondaryText, fontSize = 17.sp)
             }
+
             Spacer(Modifier.height(22.dp))
-            Text("按省份选择频道", color = Color.White, fontSize = 27.sp)
-            Text("选择省级标签，查看该地区的广电频道", color = SecondaryText, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
-            Spacer(Modifier.height(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("选择省份", color = Color.White, fontSize = 25.sp)
+                    Text("按地区浏览官方电视台", color = SecondaryText, fontSize = 14.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                Text("${provinces.size} 个地区", color = SecondaryText, fontSize = 14.sp)
+            }
+            Spacer(Modifier.height(14.dp))
+
             LazyRow(
                 state = provinceTabListState,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -525,58 +548,103 @@ private fun HomeScreen(
                     val selected = selectedProvinceIndex == index
                     val focused = tabsFocused && selected
                     Surface(
-                        color = if (selected) Color(0xFF244875) else Panel,
-                        border = if (focused) BorderStroke(2.dp, Accent) else null,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.width(126.dp).height(54.dp)
+                        color = if (selected) Color(0xFF176FC2) else Color(0xFF1B3550),
+                        border = if (focused) BorderStroke(2.dp, Color(0xFF8BC5FF)) else null,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.width(112.dp).height(46.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(province, color = if (selected) Color.White else SecondaryText, fontSize = 17.sp)
+                            Text(province, color = if (selected) Color.White else Color(0xFFD3E1F0), fontSize = 17.sp)
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            Text("$currentProvince · ${provinceChannels.size} 个频道", color = Color(0xFFD8E6F8), fontSize = 17.sp)
+
+            Spacer(Modifier.height(22.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$currentProvince · 电视直播", color = Color.White, fontSize = 22.sp)
+                Spacer(Modifier.width(12.dp))
+                Text("${provinceChannels.size} 个频道", color = SecondaryText, fontSize = 14.sp)
+                Spacer(Modifier.weight(1f))
+                Text("官方频道", color = Color(0xFF8FBCE8), fontSize = 13.sp)
+            }
             Spacer(Modifier.height(12.dp))
+
             LazyColumn(
                 state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 itemsIndexed(rows, key = { index, _ -> "channel-row-$index" }) { rowIndex, rowChannels ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
                         rowChannels.forEachIndexed { columnIndex, entry ->
                             val (globalIndex, channel) = entry
-                            val localIndex = rowIndex * 3 + columnIndex
+                            val localIndex = rowIndex * columns + columnIndex
                             val focused = !tabsFocused && focusedChannelIndex == localIndex
                             val isPlaying = globalIndex == selectedIndex
+                            val logoText = when {
+                                channel.name.startsWith("CCTV-") -> channel.name.removePrefix("CCTV-").take(2)
+                                channel.name.startsWith("CCTV") -> "CCTV"
+                                else -> channel.name.take(2)
+                            }
                             Surface(
-                                color = if (focused) Color(0xFF244875) else Panel,
-                                border = if (focused) BorderStroke(2.dp, Accent) else null,
+                                color = if (focused) Color(0xFF174E80) else Color(0xFF152C43),
+                                border = if (focused) BorderStroke(2.dp, Color(0xFF79B9FF))
+                                    else BorderStroke(1.dp, Color(0xFF29445F)),
                                 shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.weight(1f).height(142.dp)
+                                modifier = Modifier.weight(1f).height(126.dp)
                             ) {
-                                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                                    Text(if (isPlaying) "继续观看" else "频道", color = if (focused) Color.White else SecondaryText, fontSize = 14.sp)
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(channel.name, color = Color.White, fontSize = 23.sp)
-                                        Text(channel.group, color = SecondaryText, fontSize = 13.sp)
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 17.dp, vertical = 15.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(54.dp).background(
+                                            if (focused) Color(0xFF286FAE) else Color(0xFF223F5B),
+                                            RoundedCornerShape(15.dp)
+                                        ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            logoText,
+                                            color = Color(0xFFE5F2FF),
+                                            fontSize = if (logoText.length > 3) 13.sp else 20.sp
+                                        )
+                                    }
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                        Text(channel.name, color = Color.White, fontSize = 19.sp, maxLines = 1)
+                                        Spacer(Modifier.height(7.dp))
+                                        Text(
+                                            if (isPlaying) "正在观看" else channel.group.ifBlank { "官方直播" },
+                                            color = if (isPlaying) Color(0xFF9DD0FF) else SecondaryText,
+                                            fontSize = 13.sp,
+                                            maxLines = 1
+                                        )
                                     }
                                 }
                             }
                         }
-                        repeat(3 - rowChannels.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(columns - rowChannels.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                if (tabsFocused) "← → 切换省份    ↓ / 确定 进入频道    返回两次退出"
-                else "← → ↑ ↓ 选择频道    ↑ 回到省份标签    确定进入直播",
-                color = Color(0x99FFFFFF),
-                fontSize = 13.sp
-            )
+
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().background(Color(0xFF0D1D2D), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (tabsFocused) "← → 选择地区     ↓ / 确定 浏览频道"
+                    else "方向键选择频道     ↑ 返回地区     确定播放",
+                    color = Color(0xFFB7C9DC),
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.weight(1f))
+                Text("${channels.size} 个频道资源", color = Color(0xFF829BB4), fontSize = 12.sp)
+            }
         }
     }
 }
