@@ -314,6 +314,11 @@
           "displayName": "北京卫视"
         },
         {
+          "id": "河北卫视",
+          "name": "河北卫视",
+          "displayName": "河北卫视"
+        },
+        {
           "id": "山西卫视",
           "name": "山西卫视",
           "displayName": "山西卫视"
@@ -452,11 +457,6 @@
           "id": "新疆卫视",
           "name": "新疆卫视",
           "displayName": "新疆卫视"
-        },
-        {
-          "id": "河北卫视",
-          "name": "河北卫视",
-          "displayName": "河北卫视"
         }
       ],
       "options": {
