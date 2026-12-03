@@ -457,7 +457,7 @@ private fun TvLiveScreen(
             }
         }
 
-        if (waitingForSurface) {
+        if (channels.isNotEmpty() && waitingForSurface) {
             WaitingOverlay(
                 channelName = selectedChannel.name,
                 error = playbackError,
@@ -466,7 +466,7 @@ private fun TvLiveScreen(
             )
         }
 
-        if (infoVisible || waitingForSurface) {
+        if (channels.isNotEmpty() && (infoVisible || waitingForSurface)) {
             ChannelInfoOverlay(
                 channel = selectedChannel,
                 firstFrame = firstFrame,
