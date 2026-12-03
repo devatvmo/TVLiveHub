@@ -108,7 +108,7 @@ class ManifestRepository(context: Context) {
                             enterFullscreenButton = effectiveEnterBtn,
                             namespace = if (sourceUrlIsStandalone(c)) "OfficialPage" else effectiveNamespace,
                             adapterAsset = if (sourceUrlIsStandalone(c)) null else effectiveAdapter,
-                            webpageFullscreenAsset = if (channelPlayMode == "webpage") effectiveFullscreen else null,
+                            webpageFullscreenAsset = if (channelPlayMode == "webpage" && !sourceUrlIsStandalone(c)) effectiveFullscreen else null,
                             adapterKey = channelKey.ifBlank { null },
                             passAdapterKey = effectivePassKey,
                             hideSelectors = sourcePlatform?.optString("hideSelectors")?.ifBlank { null } ?: hideSelectors,
