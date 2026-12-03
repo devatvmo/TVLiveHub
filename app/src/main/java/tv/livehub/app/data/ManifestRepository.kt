@@ -13,6 +13,8 @@ class ManifestRepository(context: Context) {
     private val appContext = context.applicationContext
     private val store = ChannelConfigStore(appContext)
 
+    private fun sourceUrlIsStandalone(channel: JSONObject): Boolean = channel.optString("sourceUrl").isNotBlank()
+
     fun loadChannels(): List<PlaybackChannel> {
         val result = mutableListOf<PlaybackChannel>()
         // A platform can expose its original website as a fallback entry. Deduplicate shared portals.
@@ -47,40 +49,73 @@ class ManifestRepository(context: Context) {
                 val channels = platform.optJSONArray("channels") ?: JSONArray()
                 for (j in 0 until channels.length()) {
                     val c = channels.getJSONObject(j)
-                    // 频道级 playMode 可覆盖平台级：同一平台内部分频道走独立 H5 直达页
-                    // （如央视频卫视有官方 pid 的频道），其余仍走平台适配器点选。
-                    val channelPlayMode = c.optString("playMode", playMode)
+                    // 频道可指定另一个已登记的官方来源平台；频道仍归属当前分组（如“卫视”），
+                    // 实际播放则复用地方广电平台的网页、适配器和频道键。
+                    val sourcePlatformId = c.optString("sourcePlatformId")
+                    val sourcePlatform = if (sourcePlatformId.isNotBlank()) {
+                        (0 until platforms.length()).map { platforms.getJSONObject(it) }
+                            .firstOrNull { it.optString("id") == sourcePlatformId }
+                    } else null
+                    val sourceChannel = sourcePlatform?.optJSONArray("channels")?.let { sourceChannels ->
+                        (0 until sourceChannels.length()).map { sourceChannels.getJSONObject(it) }
+                            .firstOrNull {
+                                it.optString("name") == c.optString("name") ||
+                                    it.optString("displayName") == c.optString("displayName")
+                            }
+                    }
+                    val sourceMode = c.optString("sourcePlayMode")
+                    val channelPlayMode = sourceMode.ifBlank {
+                        sourceChannel?.optString("playMode")?.takeIf { it.isNotBlank() } ?: c.optString("playMode", playMode)
+                    }
+                    val effectiveHomeUrl = c.optString("sourceUrl").ifBlank {
+                        sourcePlatform?.optString("homeUrl")?.takeIf { it.isNotBlank() } ?: homeUrl
+                    }
+                    val effectiveAdapter = sourcePlatform?.optString("adapter")?.ifBlank { null } ?: adapter
+                    val effectiveNamespace = sourcePlatform?.optString("namespace")?.ifBlank { null } ?: namespace
+                    val effectiveFullscreen = sourcePlatform?.optString("webpageFullscreenAdapter")?.ifBlank { null }
+                        ?: webpageFullscreenAdapter
+                    val effectiveSelector = sourcePlatform?.optString("selector")?.ifBlank { null } ?: selector
+                    val effectiveEnterBtn = sourcePlatform?.optString("enterFullscreenButton")?.ifBlank { null } ?: enterBtn
+                    val effectivePassKey = sourcePlatform?.optBoolean("passChannelIdToAdapter", false) ?: passAdapterKey
+                    val effectiveNeedLogin = sourcePlatform?.optBoolean("needLogin", false) ?: needLogin
+                    val effectiveHosts = mutableListOf<String>()
+                    val sourceHosts = c.optJSONArray("sourceMatchHosts") ?: sourcePlatform?.optJSONArray("matchHosts")
+                    sourceHosts?.let { hosts ->
+                        for (hostIndex in 0 until hosts.length()) {
+                            val host = hosts.optString(hostIndex).trim()
+                            if (host.isNotBlank()) effectiveHosts.add(host)
+                        }
+                    }
                     val backups = mutableListOf<String>()
-                    c.optJSONArray("urls")?.let { urls ->
+                    (sourceChannel?.optJSONArray("urls") ?: c.optJSONArray("urls"))?.let { urls ->
                         for (k in 0 until urls.length()) backups.add(urls.optString(k))
                     }
                     val primary = if (channelPlayMode == "direct-url" || channelPlayMode == "webpage") {
-                        backups.firstOrNull()?.also { backups.removeAt(0) } ?: homeUrl
-                    } else {
-                        homeUrl
-                    }
+                        backups.firstOrNull()?.also { backups.removeAt(0) } ?: effectiveHomeUrl
+                    } else effectiveHomeUrl
                     val displayName = c.optString("displayName", c.optString("name"))
-                    val channelKey = c.optString("id", j.toString())
+                    val channelKey = sourceChannel?.optString("id")?.takeIf { it.isNotBlank() }
+                        ?: c.optString("id", j.toString())
                     result.add(
                         PlaybackChannel(
-                            id = "${platform.optString("id")}-$channelKey",
+                            id = "${platform.optString("id")}-${c.optString("id", j.toString())}",
                             name = displayName,
                             group = province,
                             province = province,
                             officialPage = primary,
                             playMode = channelPlayMode,
-                            selector = selector,
-                            enterFullscreenButton = enterBtn,
-                            namespace = namespace,
-                            adapterAsset = adapter,
-                            webpageFullscreenAsset = if (channelPlayMode == "webpage") webpageFullscreenAdapter else null,
+                            selector = effectiveSelector,
+                            enterFullscreenButton = effectiveEnterBtn,
+                            namespace = if (sourceUrlIsStandalone(c)) "OfficialPage" else effectiveNamespace,
+                            adapterAsset = if (sourceUrlIsStandalone(c)) null else effectiveAdapter,
+                            webpageFullscreenAsset = if (channelPlayMode == "webpage") effectiveFullscreen else null,
                             adapterKey = channelKey.ifBlank { null },
-                            passAdapterKey = passAdapterKey,
-                            hideSelectors = hideSelectors,
+                            passAdapterKey = effectivePassKey,
+                            hideSelectors = sourcePlatform?.optString("hideSelectors")?.ifBlank { null } ?: hideSelectors,
                             backupUrls = backups,
-                            trustedHosts = trustedHosts,
-                            needLogin = needLogin,
-                            icon = platform.optString("icon").ifBlank { null }
+                            trustedHosts = effectiveHosts,
+                            needLogin = effectiveNeedLogin,
+                            icon = sourcePlatform?.optString("icon")?.ifBlank { null } ?: platform.optString("icon").ifBlank { null }
                         )
                     )
                 }
