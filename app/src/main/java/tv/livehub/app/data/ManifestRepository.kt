@@ -26,6 +26,7 @@ class ManifestRepository(context: Context) {
                 val playMode = platform.optString("playMode", "in-page-switch")
                 val namespace = platform.optString("namespace", "TVLive")
                 val adapter = platform.optString("adapter").ifBlank { null }
+                val webpageFullscreenAdapter = platform.optString("webpageFullscreenAdapter").ifBlank { null }
                 val selector = platform.optString("selector").ifBlank { null }
                 val enterBtn = platform.optString("enterFullscreenButton").ifBlank { null }
                 val homeUrl = platform.optString("homeUrl")
@@ -72,6 +73,7 @@ class ManifestRepository(context: Context) {
                             enterFullscreenButton = enterBtn,
                             namespace = namespace,
                             adapterAsset = adapter,
+                            webpageFullscreenAsset = if (channelPlayMode == "webpage") webpageFullscreenAdapter else null,
                             adapterKey = channelKey.ifBlank { null },
                             passAdapterKey = passAdapterKey,
                             hideSelectors = hideSelectors,
@@ -95,6 +97,7 @@ class ManifestRepository(context: Context) {
                             officialPage = homeUrl,
                             playMode = "webpage",
                             namespace = "OfficialPage",
+                            webpageFullscreenAsset = webpageFullscreenAdapter,
                             trustedHosts = trustedHosts,
                             needLogin = needLogin,
                             icon = platform.optString("icon").ifBlank { null }

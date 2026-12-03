@@ -396,6 +396,10 @@ private fun ConfigDrivenWebViewSurface(
                         view.isFocusableInTouchMode = true
                         view.requestFocus()
                         pageReadyCallback()
+                        // 按平台配置注入独立的网页布局适配器；央视频播放器可能延迟创建，脚本内部持续监听。
+                        channel.webpageFullscreenAsset?.let { path ->
+                            readAsset(context, path)?.let { script -> view.evaluateJavascript(script, null) }
+                        }
                         // 央视网 cctv-web 平台（tv.cctv.com / cntv.cn 的 Flash 页面）已整体移除，
                         // 该分支当前无平台命中，保留仅为历史兼容，不再参与运行。
                         if (pageUrl?.contains("cctv.com", ignoreCase = true) == true ||

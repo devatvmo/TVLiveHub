@@ -431,6 +431,89 @@ function verifyCctvSatelliteAvailability(manifest) {
   return { pass, fail, lines };
 }
 
+/** 央视频单频道网页全屏专项：验证适配器能铺满播放器容器且不接管媒体流。 */
+function verifyYangshipinFullscreenAdapter(manifest) {
+  const ids = ['cctv', 'satellite'];
+  const expected = 'adapters/yangshipin-fullscreen.js';
+  const lines = [];
+  let pass = 0, fail = 0;
+  for (const id of ids) {
+    const platform = manifest.platforms.find(p => p.id === id);
+    if (platform && platform.webpageFullscreenAdapter === expected) {
+      pass++; lines.push(\`✓ \${id} 已登记央视频 H5 全屏适配器\`);
+    } else {
+      fail++; lines.push(\`✗ \${id} 未登记央视频 H5 全屏适配器\`);
+    }
+  }
+  const adapterPath = path.join(ASSETS_DIR, expected);
+  if (!fs.existsSync(adapterPath)) {
+    lines.push('✗ 央视频 H5 全屏适配器文件不存在');
+    fail++;
+    return { pass, fail, lines };
+  }
+
+  const doc = makeDocument('央视频测试页');
+  const html = doc.documentElement, body = doc.body;
+  html.tagName = 'HTML'; body.tagName = 'BODY';
+  html.children = [body]; body.parentElement = html;
+  const shell = makeElement();
+  shell.tagName = 'DIV'; shell.className = 'video-js';
+  shell.getBoundingClientRect = () => ({ width: 640, height: 360, left: 0, top: 0 });
+  shell.parentElement = body; body.children = [shell];
+  const middle = makeElement();
+  middle.tagName = 'DIV'; middle.className = 'video-inner';
+  middle.getBoundingClientRect = () => ({ width: 620, height: 348, left: 0, top: 0 });
+  middle.parentElement = shell; shell.children = [middle];
+  const video = makeElement();
+  video.tagName = 'VIDEO'; video.videoWidth = 1920; video.videoHeight = 1080;
+  video.paused = false; video.currentSrc = 'https://media.example.invalid/official-test';
+  video.getBoundingClientRect = () => ({ width: 600, height: 337.5, left: 0, top: 0 });
+  video.parentElement = middle; middle.children = [video];
+  doc.querySelectorAll = sel => String(sel) === 'video' ? [video] : [];
+  doc.querySelector = sel => String(sel) === 'video' ? video : null;
+
+  const made = makeSandbox('YangshipinFullscreen', '央视频测试页');
+  const win = made.win;
+  win.innerWidth = 1280; win.innerHeight = 720; win.scrollTo = function () {};
+  win.MutationObserver = function () {
+    this.observe = function () {};
+    this.disconnect = function () {};
+  };
+  win.setInterval = function () { return 1; }; win.clearInterval = function () {};
+  const ctx = made.sandbox;
+  ctx.document = doc; ctx.MutationObserver = win.MutationObserver;
+  vm.createContext(ctx);
+  try {
+    vm.runInContext(fs.readFileSync(adapterPath, 'utf8'), ctx, { filename: expected, timeout: 3000 });
+  } catch (e) {
+    lines.push(\`✗ 央视频 H5 全屏脚本执行异常: \${e.message}\`);
+    fail++;
+    return { pass, fail, lines };
+  }
+  const checks = [
+    [shell.style.getPropertyValue('position') === 'fixed', '播放器容器固定到视口'],
+    [shell.style.getPropertyValue('width') === '100vw', '播放器容器宽度铺满视口'],
+    [shell.style.getPropertyValue('height') === '100vh', '播放器容器高度铺满视口'],
+    [middle.style.getPropertyValue('width') === '100%', '视频中间层宽度跟随容器'],
+    [middle.style.getPropertyValue('height') === '100%', '视频中间层高度跟随容器'],
+    [video.style.getPropertyValue('width') === '100%', '视频元素宽度跟随容器'],
+    [video.style.getPropertyValue('height') === '100%', '视频元素高度跟随容器'],
+    [video.style.getPropertyValue('object-fit') === 'contain', '视频保持等比显示'],
+  ];
+  for (const [ok, label] of checks) {
+    if (ok) pass++; else { fail++; lines.push(\`✗ \${label}\`); }
+  }
+  const source = fs.readFileSync(adapterPath, 'utf8');
+  if (!/\.play\s*\(/.test(source) && !/loadUrl\s*\(/.test(source) &&
+      !/fetch\s*\(/.test(source) && !/XMLHttpRequest/.test(source)) {
+    pass++; lines.push('✓ 全屏适配脚本仅处理布局，不接管播放或媒体请求');
+  } else {
+    fail++; lines.push('✗ 全屏适配脚本包含非布局播放/网络操作');
+  }
+  if (!fail) lines.push('✓ 央视频 H5 播放器容器与视频元素全屏布局检查通过');
+  return { pass, fail, lines };
+}
+
 /**
  * 央视/卫视清单专项：
  * 央视保留 CCTV-1~17；央视频卫视恢复此前被隐藏的 15 个来源；
@@ -722,6 +805,11 @@ function run() {
   tvfs.lines.forEach(line => console.log(line));
   pass += tvfs.pass;
   fail += tvfs.fail;
+
+  const yangshipinFullscreen = verifyYangshipinFullscreenAdapter(manifest);
+  yangshipinFullscreen.lines.forEach(line => console.log(line));
+  pass += yangshipinFullscreen.pass;
+  fail += yangshipinFullscreen.fail;
 
   const direct = verifyDirectUrlOverlayHiding(manifest);
   direct.lines.forEach(line => console.log(line));
