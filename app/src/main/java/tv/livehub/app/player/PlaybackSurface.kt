@@ -1,5 +1,8 @@
 package tv.livehub.app.player
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.http.SslError
 import android.os.Handler
 import android.os.Looper
@@ -46,6 +49,12 @@ import tv.livehub.app.model.PlaybackType
  * 目前只有陕西 snrtv.com / cnwest.com（live.snrtv.com、res.cnwest.com、radio.snrtv.com）。
  */
 private val HTTP_ONLY_HOSTS = listOf("snrtv.com", "cnwest.com")
+
+private tailrec fun findActivity(context: Context): Activity? = when (context) {
+    is Activity -> context
+    is ContextWrapper -> findActivity(context.baseContext)
+    else -> null
+}
 
 /**
  * A single active playback surface is mounted by the TV screen.
@@ -212,9 +221,51 @@ private fun ConfigDrivenWebViewSurface(
     val currentUrl = channel.allUrls.getOrNull(sourceIndex) ?: channel.officialPage
     var loading by remember(channel.id, sourceIndex) { mutableStateOf(true) }
     var pageError by remember(channel.id, sourceIndex) { mutableStateOf(false) }
+    // 全屏层直接挂到 Activity 的 DecorView，而不是嵌在 Compose 的 AndroidView 内部；
+    // 部分电视盒子的网页播放器会受 Compose/AndroidView 裁剪，导致有画面声音但全屏层不可见。
+    val activity = remember(context) { findActivity(context) }
+    val windowRoot = remember(activity) { activity?.window?.decorView as? ViewGroup }
     val fullscreenHost = remember(channel.id) { mutableStateOf<FrameLayout?>(null) }
+    val fullscreenLayer = remember(channel.id) {
+        FrameLayout(context).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            visibility = View.GONE
+            clipChildren = false
+            clipToPadding = false
+        }
+    }
     val customView = remember(channel.id) { mutableStateOf<View?>(null) }
     val customViewCallback = remember(channel.id) { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+
+    fun resolveFullscreenHost(): ViewGroup? {
+        val root = windowRoot
+        if (root != null) {
+            if (fullscreenLayer.parent !== root) {
+                (fullscreenLayer.parent as? ViewGroup)?.removeView(fullscreenLayer)
+                root.addView(fullscreenLayer, ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                ))
+            }
+            fullscreenLayer.visibility = View.VISIBLE
+            fullscreenLayer.bringToFront()
+            return fullscreenLayer
+        }
+        return fullscreenHost.value
+    }
+
+    fun mountFullscreenView(view: View) {
+        val host = resolveFullscreenHost() ?: return
+        (view.parent as? ViewGroup)?.takeIf { it !== host }?.removeView(view)
+        if (view.parent !== host) host.addView(view, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        view.isFocusable = true
+        view.isFocusableInTouchMode = true
+        view.bringToFront()
+        view.requestFocus()
+    }
     // Host permissions come from the curated platform manifest, not a hard-coded app-wide list.
     val allowedHosts = remember(channel.id, channel.trustedHosts, currentUrl) {
         (channel.trustedHosts + listOfNotNull(android.net.Uri.parse(currentUrl).host))
@@ -282,22 +333,29 @@ private fun ConfigDrivenWebViewSurface(
                 customView.value = view
                 customViewCallback.value = callback
                 pageWebView.visibility = View.INVISIBLE
-                fullscreenHost.value?.let { host ->
-                    (view.parent as? ViewGroup)?.takeIf { it !== host }?.removeView(view)
-                    if (view.parent !== host) host.addView(view, FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT
-                    ))
-                    view.bringToFront()
+                mountFullscreenView(view)
+                // WebView 网页播放器有时会自行恢复系统栏，进入全屏时重新应用沉浸式显示。
+                activity?.window?.decorView?.let { decor ->
+                    @Suppress("DEPRECATION")
+                    decor.systemUiVisibility = (
+                        View.SYSTEM_UI_FLAG_FULLSCREEN or
+                            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        )
                 }
             }
             fun hideFullscreenView() {
                 customView.value?.let { view ->
-                    if (view.parent === fullscreenHost.value) fullscreenHost.value?.removeView(view)
+                    (view.parent as? ViewGroup)?.removeView(view)
                 }
                 val callback = customViewCallback.value
                 customView.value = null
                 customViewCallback.value = null
+                fullscreenLayer.visibility = View.GONE
+                (fullscreenLayer.parent as? ViewGroup)?.removeView(fullscreenLayer)
                 pageWebView.visibility = View.VISIBLE
                 callback?.onCustomViewHidden()
             }
@@ -417,7 +475,8 @@ private fun ConfigDrivenWebViewSurface(
     DisposableEffect(webView) {
         onDispose {
             runCatching {
-                customView.value?.let { fullscreenHost.value?.removeView(it) }
+                customView.value?.let { (it.parent as? ViewGroup)?.removeView(it) }
+                (fullscreenLayer.parent as? ViewGroup)?.removeView(fullscreenLayer)
                 customViewCallback.value?.onCustomViewHidden()
                 webView.webChromeClient = null
                 webView.evaluateJavascript("document.querySelectorAll('video').forEach(v=>{v.pause();v.muted=true;});", null)
@@ -444,11 +503,7 @@ private fun ConfigDrivenWebViewSurface(
                     ))
                     customView.value?.let { pending ->
                         webView.visibility = View.INVISIBLE
-                        if (pending.parent !== this) addView(pending, FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.MATCH_PARENT
-                        ))
-                        pending.bringToFront()
+                        mountFullscreenView(pending)
                     }
                 }
             },
@@ -463,14 +518,7 @@ private fun ConfigDrivenWebViewSurface(
                 }
                 customView.value?.let { pending ->
                     webView.visibility = View.INVISIBLE
-                    if (pending.parent !== container) {
-                        (pending.parent as? ViewGroup)?.removeView(pending)
-                        container.addView(pending, FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.MATCH_PARENT
-                        ))
-                    }
-                    pending.bringToFront()
+                    mountFullscreenView(pending)
                 }
             }
         )

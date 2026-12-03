@@ -743,6 +743,20 @@ function run() {
   pass += pids.pass;
   fail += pids.fail;
 
+  // 回归检查：首页按键兜底分发与网页全屏窗口级挂载。
+  const playbackSource = fs.readFileSync(path.join(ROOT, 'app/src/main/java/tv/livehub/app/player/PlaybackSurface.kt'), 'utf8');
+  if (mainActivity.includes('onKey?.invoke(keyCode) ?: dispatchHome(keyCode)')) {
+    pass++; console.log('✓ 首页遥控器有直接兜底分发路径');
+  } else {
+    fail++; console.log('✗ 首页遥控器缺少直接兜底分发路径');
+  }
+  if (playbackSource.includes('windowRoot') && playbackSource.includes('root.addView(fullscreenLayer') &&
+      playbackSource.includes('mountFullscreenView(pending)')) {
+    pass++; console.log('✓ 网页全屏层挂载到窗口根视图并处理待挂载画面');
+  } else {
+    fail++; console.log('✗ 网页全屏层未配置窗口级挂载');
+  }
+
   // 首页版本标识须与 build.gradle.kts 版本名一致，且显示平台/频道数供真机确认新包。
   const gradle = fs.readFileSync(path.join(ROOT, 'app/build.gradle.kts'), 'utf8');
   const versionName = (gradle.match(/versionName\s*=\s*"([^"]+)"/) || [])[1] || '';

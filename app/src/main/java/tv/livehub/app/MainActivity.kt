@@ -57,7 +57,8 @@ private class LiveRemoteController {
     var onHomeKey: ((Int) -> Boolean)? = null
     // 首页遥控器诊断：把按键码与处理结果直接显示出来，便于真机定位“上下键不动”。
     var diagText by mutableStateOf("等待按键")
-    fun dispatch(keyCode: Int): Boolean = onKey?.invoke(keyCode) == true
+    // 若 Activity 的页面状态回调尚未注册，仍直接尝试首页处理，避免方向键被静默丢弃。
+    fun dispatch(keyCode: Int): Boolean = onKey?.invoke(keyCode) ?: dispatchHome(keyCode)
     fun dispatchHome(keyCode: Int): Boolean = onHomeKey?.invoke(keyCode) == true
 }
 
