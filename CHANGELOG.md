@@ -1,3 +1,12 @@
+## [0.3.0-alpha.22] - 2026-12-03
+### Removed
+- 整体移除央视网 `cctv-web` 平台及其 20 个 `tv.cctv.com/live/cctvN/` 频道入口：该站点使用 Flash 播放器（swfobject.js + liveplayer.js），Android WebView 自 5.0 起不再支持 Flash，页面在电视盒子上无法产生视频首帧，原全屏布局辅助脚本不解决根因。
+- 同步清理验证脚本、README、PRD、架构、频道资源表和测试计划中的央视网断言与待办；央视来源统一由央视频官方 H5 直播页提供。
+
+### Validation
+- 源码与本地验证修改；GitHub Actions 编译与自动测试待本次提交运行。
+- 实机播放、全屏与遥控器仍需目标电视盒子确认；Alpha 测试版。
+
 ## [0.3.0-alpha.21] - 2026-12-02
 ### Fixed
 - 首页上下左右、确定键改由 Activity.dispatchKeyEvent 直接分发给首页导航状态；Compose 焦点只作为辅助，不再决定遥控器是否能操作首页。
