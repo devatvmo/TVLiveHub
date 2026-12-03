@@ -855,6 +855,23 @@ function run() {
     fail++; console.log('✗ 启动页或直播页返回键行为不符合临时跳过首页方案');
   }
 
+  // 直播遥控器回归：网页播放模式和原生播放模式都必须覆盖常见遥控器换台键；不显示底部常驻提示。
+  const channelKeyChecks = [
+    'KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { switchChannel(-1); true }',
+    'KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT -> { switchChannel(1); true }'
+  ];
+  if (channelKeyChecks.every(x => mainActivityForKeyCheck.includes(x))) {
+    pass++; console.log('✓ 直播页支持方向键、频道键、翻页键和媒体上一首/下一首换台');
+  } else {
+    fail++; console.log('✗ 直播页缺少完整的遥控器换台键映射');
+  }
+  if (!mainActivityForKeyCheck.includes('方向键/确定：官网操作') &&
+      !mainActivityForKeyCheck.includes('↑↓ 换台    OK/← 频道列表')) {
+    pass++; console.log('✓ 直播画面不再显示底部常驻操作提示');
+  } else {
+    fail++; console.log('✗ 直播画面仍残留底部常驻操作提示');
+  }
+
   // 首页版本标识须与 build.gradle.kts 版本名一致，且显示平台/频道数供真机确认新包。
   const gradle = fs.readFileSync(path.join(ROOT, 'app/build.gradle.kts'), 'utf8');
   const versionName = (gradle.match(/versionName\s*=\s*"([^"]+)"/) || [])[1] || '';

@@ -50,7 +50,7 @@ private val Panel = Color(0xFF111A28)
 private val Accent = Color(0xFF65A9FF)
 private val SecondaryText = Color(0xFFAAB7C9)
 // 首页版本标识：装新包后一眼确认拿到的是新版，避免误用旧缓存包。
-private const val APP_VERSION_LABEL = "v0.3.0-alpha.28"
+private const val APP_VERSION_LABEL = "v0.3.0-alpha.29"
 
 private class LiveRemoteController {
     var onKey: ((Int) -> Boolean)? = null
@@ -327,8 +327,10 @@ private fun TvLiveScreen(
                 page == "live" && selectedChannel.playMode == "webpage" -> when (code) {
                     // Keep one unified TV channel-switching rule even when the website owns the player.
                     // LEFT / OK / MENU open the app catalogue; RIGHT remains available to the website.
-                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> { switchChannel(-1); true }
-                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> { switchChannel(1); true }
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP,
+                    KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { switchChannel(-1); true }
+                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN,
+                    KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT -> { switchChannel(1); true }
                     KeyEvent.KEYCODE_DPAD_LEFT,
                     KeyEvent.KEYCODE_DPAD_CENTER,
                     KeyEvent.KEYCODE_ENTER,
@@ -341,10 +343,10 @@ private fun TvLiveScreen(
                     KeyEvent.KEYCODE_DPAD_LEFT,
                     KeyEvent.KEYCODE_DPAD_CENTER,
                     KeyEvent.KEYCODE_ENTER -> { openDrawer(); true }
-                    KeyEvent.KEYCODE_DPAD_UP,
-                    KeyEvent.KEYCODE_CHANNEL_UP -> { switchChannel(-1); true }
-                    KeyEvent.KEYCODE_DPAD_DOWN,
-                    KeyEvent.KEYCODE_CHANNEL_DOWN -> { switchChannel(1); true }
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP,
+                    KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { switchChannel(-1); true }
+                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN,
+                    KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT -> { switchChannel(1); true }
                     KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> { settingsOpen = true; true }
                     KeyEvent.KEYCODE_BACK -> { handleBack(); true }
                     else -> false
@@ -494,17 +496,6 @@ private fun TvLiveScreen(
                 )
             }
         }
-
-        Text(
-            text = if (selectedChannel.playMode == "webpage") {
-                "方向键/确定：官网操作    菜单键：应用频道列表    频道+/-：切换入口    返回：退出应用"
-            } else {
-                "↑↓ 换台    OK/← 频道列表    菜单键 设置    返回 退出应用"
-            },
-            color = Color(0x99FFFFFF),
-            fontSize = 13.sp,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 30.dp, bottom = 22.dp)
-        )
 
         if (settingsOpen) {
             SettingsScreen(
