@@ -50,7 +50,7 @@ private val Panel = Color(0xFF111A28)
 private val Accent = Color(0xFF65A9FF)
 private val SecondaryText = Color(0xFFAAB7C9)
 // 首页版本标识：装新包后一眼确认拿到的是新版，避免误用旧缓存包。
-private const val APP_VERSION_LABEL = "v0.3.0-alpha.31"
+private const val APP_VERSION_LABEL = "v0.3.0-alpha.32"
 
 private class LiveRemoteController {
     var onKey: ((Int) -> Boolean)? = null
