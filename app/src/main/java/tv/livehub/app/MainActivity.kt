@@ -50,7 +50,7 @@ private val Panel = Color(0xFF111A28)
 private val Accent = Color(0xFF65A9FF)
 private val SecondaryText = Color(0xFFAAB7C9)
 // 首页版本标识：装新包后一眼确认拿到的是新版，避免误用旧缓存包。
-private const val APP_VERSION_LABEL = "v0.3.0-alpha.23"
+private const val APP_VERSION_LABEL = "v0.3.0-alpha.24"
 
 private class LiveRemoteController {
     var onKey: ((Int) -> Boolean)? = null
@@ -580,19 +580,32 @@ private fun HomeScreen(
                 if (tabsFocused) {
                     if (provinceFocusIndex >= columns) selectProvinceFocus(provinceFocusIndex - columns)
                 } else if (focusedChannelIndex < columns) {
+                    // 频道区第一行：回到省份区，焦点对齐当前省份；折叠时收拢到可见范围内的最后一行。
                     tabsFocused = true
-                    provinceFocusIndex = selectedProvinceIndex
+                    provinceFocusIndex = if (!showAllProvinces && selectedProvinceIndex >= provinces.size.coerceAtMost(16)) {
+                        ((provinces.size.coerceAtMost(16) - 1) / columns) * columns
+                    } else selectedProvinceIndex
                 } else focusedChannelIndex -= columns
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> {
                 if (tabsFocused) {
-                    if (provinceFocusIndex + columns < provinceGridItemCount) selectProvinceFocus(provinceFocusIndex + columns)
-                    else {
+                    if (provinceFocusIndex + columns < provinceGridItemCount) {
+                        selectProvinceFocus(provinceFocusIndex + columns)
+                    } else {
+                        // 省份区最后一行：进入频道区第一行，保证下键总有可见响应。
                         tabsFocused = false
                         focusedChannelIndex = 0
                     }
                 } else if (focusedChannelIndex + columns < provinceChannels.size) {
                     focusedChannelIndex += columns
+                } else if (focusedChannelIndex < provinceChannels.lastIndex) {
+                    // 最后一个不完整行：落到最后一个频道，避免“下键没反应”。
+                    focusedChannelIndex = provinceChannels.lastIndex
+                } else if (selectedProvinceIndex + 1 < provinces.size) {
+                    // 当前省份频道已到底：直接切到下一个省份的第一个频道。
+                    selectedProvinceIndex += 1
+                    provinceFocusIndex = selectedProvinceIndex
+                    focusedChannelIndex = 0
                 }
             }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
