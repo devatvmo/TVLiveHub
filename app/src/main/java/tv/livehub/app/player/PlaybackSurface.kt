@@ -261,10 +261,10 @@ private fun ConfigDrivenWebViewSurface(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
-        view.isFocusable = true
-        view.isFocusableInTouchMode = true
+        // 全屏画面只负责显示，不抢占 Activity 的遥控器焦点。
+        view.isFocusable = false
+        view.isFocusableInTouchMode = false
         view.bringToFront()
-        view.requestFocus()
     }
     // Host permissions come from the curated platform manifest, not a hard-coded app-wide list.
     val allowedHosts = remember(channel.id, channel.trustedHosts, currentUrl) {
@@ -277,10 +277,9 @@ private fun ConfigDrivenWebViewSurface(
     val webView = remember(channel.id) {
         WebView(context).apply {
             val pageWebView = this
-            // The original broadcaster page must be able to receive D-pad focus in webpage mode.
-            // Scripted modes keep WebView unfocusable so the app's controls remain in charge.
-            isFocusable = channel.playMode == "webpage"
-            isFocusableInTouchMode = channel.playMode == "webpage"
+            // 所有直播模式都由 Activity 统一接管遥控器方向键，网页不参与焦点导航。
+            isFocusable = false
+            isFocusableInTouchMode = false
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
@@ -392,9 +391,9 @@ private fun ConfigDrivenWebViewSurface(
                     if (channel.playMode == "webpage") {
                         // Original website mode leaves the broadcaster's page and native player in control.
                         loading = false
-                        view.isFocusable = true
-                        view.isFocusableInTouchMode = true
-                        view.requestFocus()
+                        // 网页加载完成只通知播放层就绪，不把遥控器焦点交给网页。
+                        view.isFocusable = false
+                        view.isFocusableInTouchMode = false
                         pageReadyCallback()
                         // 按平台配置注入独立的网页布局适配器；央视频播放器可能延迟创建，脚本内部持续监听。
                         channel.webpageFullscreenAsset?.let { path ->
