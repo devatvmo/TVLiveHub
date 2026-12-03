@@ -401,10 +401,10 @@ private fun ConfigDrivenWebViewSurface(
                 }
             }
 
-            // The generic webpage mode uses the real Android System WebView user agent.
-            if (channel.playMode != "webpage") {
-                settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36"
-            }
+            // 统一使用桌面 Chrome UA：参考同类电视直播项目的经验，官方直播页在移动 UA 下
+            // 会走移动端策略（弹登录/小窗播放），桌面 UA 才能拿到完整网页播放器。
+            // 仅借鉴此思路，实现仍由本项目自身控制。
+            settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36"
             loadUrl(currentUrl)
         }
     }

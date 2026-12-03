@@ -448,7 +448,7 @@ function verifyThreeTierClassification(manifest) {
   // 1a) 央视频逐频道打开官方 H5 直播页，不再依赖旧版页面 DOM 适配器。
   const yspUrlsValid = cctv.channels.every(c =>
     Array.isArray(c.urls) && c.urls.length === 1 &&
-    /^https:\/\/m\.yangshipin\.cn\/tv\?pid=\d+$/.test(c.urls[0])
+    /^https:\/\/www\.yangshipin\.cn\/tv\/home\?pid=\d+$/.test(c.urls[0])
   );
   if (cctv.playMode === 'webpage' && yspUrlsValid) {
     pass++; lines.push('✓ 央视频 30 个频道均指向独立官方 H5 直播页（WebView 原站播放）');
@@ -491,7 +491,7 @@ function verifyThreeTierClassification(manifest) {
   // 2b) 有官方 pid 的卫视频道走频道级 webpage 独立直达页；无 pid 的仍走平台适配器点选。
   const satDirect = sat.channels.filter(c => c.playMode === 'webpage');
   const directUrlsOk = satDirect.every(c =>
-    Array.isArray(c.urls) && c.urls.length === 1 && /^https:\/\/m\.yangshipin\.cn\/tv\?pid=\d+$/.test(c.urls[0])
+    Array.isArray(c.urls) && c.urls.length === 1 && /^https:\/\/www\.yangshipin\.cn\/tv\/home\?pid=\d+$/.test(c.urls[0])
   );
   const satFallback = sat.channels.filter(c => c.playMode !== 'webpage');
   if (sat.playMode === 'in-page-switch' && satDirect.length === 21 && directUrlsOk && satFallback.length === 9) {
@@ -601,6 +601,30 @@ function verifyOfficialPlatformUrls(manifest) {
     lines.push(...bad.map(x => '✗ ' + x));
   }
   return { pass, fail, lines };
+}
+
+// 频道 pid 必须唯一：从 HTML 相邻文本提取 pid↔频道名会整体错位一格，
+// 曾导致限免频道与卫视全部串台。此处防止重复 pid 再次混入。
+function verifyUniqueChannelPids(manifest) {
+  const lines = [];
+  const seen = new Map();
+  const dup = [];
+  for (const platform of manifest.platforms) {
+    for (const channel of platform.channels || []) {
+      for (const url of channel.urls || []) {
+        const m = String(url).match(/[?&]pid=(\d+)/);
+        if (!m) continue;
+        const pid = m[1];
+        const key = `${platform.id}/${channel.name}`;
+        if (seen.has(pid)) dup.push(`${pid}: ${seen.get(pid)} 与 ${key}`);
+        else seen.set(pid, key);
+      }
+    }
+  }
+  if (!dup.length) {
+    return { pass: 1, fail: 0, lines: [`✓ ${seen.size} 个央视频频道 pid 全部唯一（防串台）`] };
+  }
+  return { pass: 0, fail: dup.length, lines: dup.map(x => '✗ 频道 pid 重复: ' + x) };
 }
 
 function run() {
@@ -713,6 +737,11 @@ function run() {
   officialUrls.lines.forEach(line => console.log(line));
   pass += officialUrls.pass;
   fail += officialUrls.fail;
+
+  const pids = verifyUniqueChannelPids(manifest);
+  pids.lines.forEach(line => console.log(line));
+  pass += pids.pass;
+  fail += pids.fail;
 
   // 首页版本标识须与 build.gradle.kts 版本名一致，且显示平台/频道数供真机确认新包。
   const gradle = fs.readFileSync(path.join(ROOT, 'app/build.gradle.kts'), 'utf8');

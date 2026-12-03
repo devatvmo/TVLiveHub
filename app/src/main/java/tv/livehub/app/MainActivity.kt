@@ -50,11 +50,13 @@ private val Panel = Color(0xFF111A28)
 private val Accent = Color(0xFF65A9FF)
 private val SecondaryText = Color(0xFFAAB7C9)
 // 首页版本标识：装新包后一眼确认拿到的是新版，避免误用旧缓存包。
-private const val APP_VERSION_LABEL = "v0.3.0-alpha.24"
+private const val APP_VERSION_LABEL = "v0.3.0-alpha.25"
 
 private class LiveRemoteController {
     var onKey: ((Int) -> Boolean)? = null
     var onHomeKey: ((Int) -> Boolean)? = null
+    // 首页遥控器诊断：把按键码与处理结果直接显示出来，便于真机定位“上下键不动”。
+    var diagText by mutableStateOf("等待按键")
     fun dispatch(keyCode: Int): Boolean = onKey?.invoke(keyCode) == true
     fun dispatchHome(keyCode: Int): Boolean = onHomeKey?.invoke(keyCode) == true
 }
@@ -86,9 +88,23 @@ class MainActivity : ComponentActivity() {
         if (event.action == KeyEvent.ACTION_DOWN) {
             // Ignore BACK key repeats: a long press must not count as two presses to exit.
             if (event.keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount > 0) return true
-            if (remoteController.dispatch(event.keyCode)) return true
+            val handled = remoteController.dispatch(event.keyCode)
+            remoteController.diagText = "按键=${keyName(event.keyCode)} 已处理=$handled"
+            if (handled) return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    private fun keyName(code: Int): String = when (code) {
+        KeyEvent.KEYCODE_DPAD_UP -> "上"
+        KeyEvent.KEYCODE_DPAD_DOWN -> "下"
+        KeyEvent.KEYCODE_DPAD_LEFT -> "左"
+        KeyEvent.KEYCODE_DPAD_RIGHT -> "右"
+        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> "确定"
+        KeyEvent.KEYCODE_BACK -> "返回"
+        KeyEvent.KEYCODE_CHANNEL_UP -> "频道+"
+        KeyEvent.KEYCODE_CHANNEL_DOWN -> "频道-"
+        else -> code.toString()
     }
 
     @Suppress("DEPRECATION")
@@ -779,6 +795,20 @@ private fun HomeScreen(
                 )
                 Spacer(Modifier.weight(1f))
                 Text("$APP_VERSION_LABEL · ${provinces.size} 个平台 · ${channels.size} 个频道", color = Color(0xFF829BB4), fontSize = 10.sp)
+            }
+            // 遥控器诊断行：定位“上下键不动”。左边是收到的按键与处理结果，右边是当前焦点区/索引。
+            // 若按键行不变=按键没进程序；若按键变但焦点不变=导航逻辑问题；若都变但高亮不动=渲染问题。
+            Row(
+                modifier = Modifier.fillMaxWidth().background(Color(0xFF241626), RoundedCornerShape(9.dp))
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("诊断: ${remoteController.diagText}", color = Color(0xFFFFB74D), fontSize = 11.sp)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "焦点=${if (tabsFocused) "省份" else "频道"} ${if (tabsFocused) provinceFocusIndex else focusedChannelIndex}",
+                    color = Color(0xFFFFB74D), fontSize = 11.sp
+                )
             }
         }
     }
