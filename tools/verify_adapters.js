@@ -534,7 +534,7 @@ function verifyThreeTierClassification(manifest) {
     /^https:\/\/www\.yangshipin\.cn\/tv\/home\?pid=\d+$/.test(c.urls[0])
   );
   if (cctv.playMode === 'webpage' && yspUrlsValid) {
-    pass++; lines.push('✓ 央视频 30 个频道均指向独立官方 H5 直播页（WebView 原站播放）');
+    pass++; lines.push('✓ 央视频保留频道均指向独立官方 H5 直播页（WebView 原站播放）');
   } else {
     fail++; lines.push('✗ 央视频频道未全部配置为官方 H5 直播页');
   }
@@ -589,8 +589,10 @@ function verifyThreeTierClassification(manifest) {
   });
   const localMap = { '山西卫视':'sxrtv','内蒙古卫视':'nmtv','吉林卫视':'jlntv','云南卫视':'yntv','陕西卫视':'snrtv','甘肃卫视':'gstv','宁夏卫视':'nxtv' };
   const localMapOk = Object.entries(localMap).every(([name,id]) => sat.channels.find(c=>c.name===name)?.sourcePlatformId===id);
-  if (sat.playMode === 'in-page-switch' && satDirect.length === 21 && directUrlsOk && satFallback.length === 9 && sourceMapOk && localMapOk) {
-    pass++; lines.push('✓ 卫视 21 个央视频 pid 频道保留直达页，9 个无 pid 频道均改用地方广电/本省官网入口');
+  const runtimeSource = fs.readFileSync(path.join(ROOT, 'app/src/main/java/tv/livehub/app/data/ManifestRepository.kt'), 'utf8');
+  const runtimeSupportsSourceOverride = runtimeSource.includes('sourcePlatformId') && runtimeSource.includes('sourceUrlIsStandalone');
+  if (sat.playMode === 'in-page-switch' && satDirect.length === 21 && directUrlsOk && satFallback.length === 9 && sourceMapOk && localMapOk && runtimeSupportsSourceOverride) {
+    pass++; lines.push('✓ 卫视 21 个央视频 pid 频道保留直达页，9 个无 pid 频道均使用地方广电/本省官网入口');
   } else {
     fail++; lines.push(`✗ 卫视来源配置异常: 直达=${satDirect.length}(url正确=${directUrlsOk}), 其他=${satFallback.length}, 来源映射正确=${sourceMapOk && localMapOk}`);
   }
