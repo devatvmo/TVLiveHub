@@ -576,25 +576,18 @@ function verifyThreeTierClassification(manifest) {
     fail++; lines.push(`✗ 卫视清单异常: ${sat.channels.length} 个，缺失 ${missingRestored.join(',')}，暂缓地区 ${deferredPresent.join(',')}`);
   }
 
-  // 2b) 有官方 pid 的卫视频道走频道级 webpage 独立直达页；无 pid 的仍走平台适配器点选。
-  const satDirect = sat.channels.filter(c => c.playMode === 'webpage');
-  const directUrlsOk = satDirect.every(c =>
-    Array.isArray(c.urls) && c.urls.length === 1 && /^https:\/\/www\.yangshipin\.cn\/tv\/home\?pid=\d+$/.test(c.urls[0])
-  );
-  const satFallback = sat.channels.filter(c => c.playMode !== 'webpage');
-  const mappedNames = ['山西卫视','内蒙古卫视','吉林卫视','云南卫视','西藏卫视','陕西卫视','甘肃卫视','青海卫视','宁夏卫视'];
-  const sourceMapOk = mappedNames.every(name => {
-    const c = sat.channels.find(x => x.name === name);
-    return c && (c.sourcePlatformId || (c.sourceUrl && c.sourcePlayMode === 'webpage' && Array.isArray(c.sourceMatchHosts)));
-  });
-  const localMap = { '山西卫视':'sxrtv','内蒙古卫视':'nmtv','吉林卫视':'jlntv','云南卫视':'yntv','陕西卫视':'snrtv','甘肃卫视':'gstv','宁夏卫视':'nxtv' };
-  const localMapOk = Object.entries(localMap).every(([name,id]) => sat.channels.find(c=>c.name===name)?.sourcePlatformId===id);
-  const runtimeSource = fs.readFileSync(path.join(ROOT, 'app/src/main/java/tv/livehub/app/data/ManifestRepository.kt'), 'utf8');
-  const runtimeSupportsSourceOverride = runtimeSource.includes('sourcePlatformId') && runtimeSource.includes('sourceUrlIsStandalone');
-  if (sat.playMode === 'in-page-switch' && satDirect.length === 21 && directUrlsOk && satFallback.length === 9 && sourceMapOk && localMapOk && runtimeSupportsSourceOverride) {
-    pass++; lines.push('✓ 卫视 21 个央视频 pid 频道保留直达页，9 个无 pid 频道均使用地方广电/本省官网入口');
+  // 2b) 九个目录收录但暂未登记独立 pid 的卫视频道，恢复继承央视频卫视适配器。
+  const restoredNames = ['山西卫视','内蒙古卫视','吉林卫视','云南卫视','西藏卫视','陕西卫视','甘肃卫视','青海卫视','宁夏卫视'];
+  const restoredChannels = restoredNames.map(name => sat.channels.find(c => c.name === name));
+  const noLocalOverrides = restoredChannels.every(c => c &&
+    !c.sourcePlatformId && !c.sourceUrl && !c.sourcePlayMode && !c.sourceMatchHosts);
+  const inheritedYangshipin = sat.playMode === 'in-page-switch' &&
+    sat.adapter === 'adapters/cctv.js' && sat.namespace === 'TVLive' &&
+    restoredChannels.every(c => !c.playMode && !c.urls);
+  if (noLocalOverrides && inheritedYangshipin) {
+    pass++; lines.push('✓ 九个卫视频道已恢复央视频优先，继承央视频卫视适配器，无地方台来源覆盖');
   } else {
-    fail++; lines.push(`✗ 卫视来源配置异常: 直达=${satDirect.length}(url正确=${directUrlsOk}), 其他=${satFallback.length}, 来源映射正确=${sourceMapOk && localMapOk}`);
+    fail++; lines.push('✗ 九个卫视频道来源恢复异常：仍有地方来源覆盖或未继承央视频卫视适配器');
   }
 
   // 3) 央视频道不得混入卫视，卫视类不得混入 CCTV
