@@ -1,7 +1,7 @@
 {
   "_comment": "官方直播平台目录。网页模式直接打开原站；in-page-switch 仅用于已验证可统一切换的站点。各平台保留原站入口和可用备用来源。",
-  "version": 2,
-  "_changelog": "v6: 央视网 tv.cctv.com 平台整体移除（Flash 页面 WebView 无法播放）；央视来源统一为央视频官方 H5 逐频道直播页。",
+  "version": 3,
+  "_changelog": "v7：移除从世界地理开始的付费数字频道；9 个无央视频 pid 的卫视频道改用各自地方广电官方页面或入口。",
   "defaults": {
     "playMode": "in-page-switch",
     "muteOnSwitch": true,
@@ -185,86 +185,6 @@
           "urls": [
             "https://www.yangshipin.cn/tv/home?pid=600099620"
           ]
-        },
-        {
-          "id": "CCTV-世界地理",
-          "name": "CCTV 世界地理",
-          "displayName": "CCTV 世界地理",
-          "urls": [
-            "https://www.yangshipin.cn/tv/home?pid=600099637"
-          ]
-        },
-        {
-          "id": "CCTV-风云音乐",
-          "name": "CCTV 风云音乐",
-          "displayName": "CCTV 风云音乐",
-          "urls": [
-            "https://www.yangshipin.cn/tv/home?pid=600099660"
-          ]
-        },
-        {
-          "id": "CCTV-兵器科技",
-          "name": "CCTV 兵器科技",
-          "displayName": "CCTV 兵器科技",
-          "urls": [
-            "https://www.yangshipin.cn/tv/home?pid=600099649"
-          ]
-        },
-        {
-          "id": "CCTV-风云足球",
-          "name": "CCTV 风云足球",
-          "displayName": "CCTV 风云足球",
-          "urls": [
-            "https://www.yangshipin.cn/tv/home?pid=600099636"
-          ]
-        },
-        {
-          "id": "CCTV-高尔夫·网球",
-          "name": "CCTV 高尔夫·网球",
-          "displayName": "CCTV 高尔夫·网球",
-          "urls": [
-            "https://www.yangshipin.cn/tv/home?pid=600099659"
-          ]
-        },
-        {
-          "id": "CCTV-女性时尚",
-          "name": "CCTV 女性时尚",
-          "displayName": "CCTV 女性时尚",
-          "urls": [
-            "https://www.yangshipin.cn/tv/home?pid=600099650"
-          ]
-        },
-        {
-          "id": "CCTV-央视文化精品",
-          "name": "CCTV 央视文化精品",
-          "displayName": "CCTV 央视文化精品",
-          "urls": [
-            "https://www.yangshipin.cn/tv/home?pid=600099653"
-          ]
-        },
-        {
-          "id": "CCTV-央视台球",
-          "name": "CCTV 央视台球",
-          "displayName": "CCTV 央视台球",
-          "urls": [
-            "https://www.yangshipin.cn/tv/home?pid=600099652"
-          ]
-        },
-        {
-          "id": "CCTV-电视指南",
-          "name": "CCTV 电视指南",
-          "displayName": "CCTV 电视指南",
-          "urls": [
-            "https://www.yangshipin.cn/tv/home?pid=600099656"
-          ]
-        },
-        {
-          "id": "CCTV-卫生健康",
-          "name": "CCTV 卫生健康",
-          "displayName": "CCTV 卫生健康",
-          "urls": [
-            "https://www.yangshipin.cn/tv/home?pid=600099651"
-          ]
         }
       ],
       "options": {
@@ -312,12 +232,14 @@
         {
           "id": "山西卫视",
           "name": "山西卫视",
-          "displayName": "山西卫视"
+          "displayName": "山西卫视",
+          "sourcePlatformId": "sxrtv"
         },
         {
           "id": "内蒙古卫视",
           "name": "内蒙古卫视",
-          "displayName": "内蒙古卫视"
+          "displayName": "内蒙古卫视",
+          "sourcePlatformId": "nmtv"
         },
         {
           "id": "辽宁卫视",
@@ -331,7 +253,8 @@
         {
           "id": "吉林卫视",
           "name": "吉林卫视",
-          "displayName": "吉林卫视"
+          "displayName": "吉林卫视",
+          "sourcePlatformId": "jlntv"
         },
         {
           "id": "黑龙江卫视",
@@ -489,32 +412,48 @@
         {
           "id": "云南卫视",
           "name": "云南卫视",
-          "displayName": "云南卫视"
+          "displayName": "云南卫视",
+          "sourcePlatformId": "yntv"
         },
         {
           "id": "西藏卫视",
           "name": "西藏卫视",
-          "displayName": "西藏卫视"
+          "displayName": "西藏卫视",
+          "sourceUrl": "https://www.vtibet.com/",
+          "sourcePlayMode": "webpage",
+          "sourceMatchHosts": [
+            "vtibet.com"
+          ],
+          "sourceNote": "西藏广播电视台官方网站入口；尚未验证该首页能否直接播放西藏卫视"
         },
         {
           "id": "陕西卫视",
           "name": "陕西卫视",
-          "displayName": "陕西卫视"
+          "displayName": "陕西卫视",
+          "sourcePlatformId": "snrtv"
         },
         {
           "id": "甘肃卫视",
           "name": "甘肃卫视",
-          "displayName": "甘肃卫视"
+          "displayName": "甘肃卫视",
+          "sourcePlatformId": "gstv"
         },
         {
           "id": "青海卫视",
           "name": "青海卫视",
-          "displayName": "青海卫视"
+          "displayName": "青海卫视",
+          "sourceUrl": "https://www.qhbtv.com.cn/new_index/live/folder2646/",
+          "sourcePlayMode": "webpage",
+          "sourceMatchHosts": [
+            "qhbtv.com.cn"
+          ],
+          "sourceNote": "青海广播电视台长云网青海卫视官方页面；网页播放仍需电视盒子实测"
         },
         {
           "id": "宁夏卫视",
           "name": "宁夏卫视",
-          "displayName": "宁夏卫视"
+          "displayName": "宁夏卫视",
+          "sourcePlatformId": "nxtv"
         },
         {
           "id": "新疆卫视",
