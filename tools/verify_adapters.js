@@ -745,7 +745,8 @@ function run() {
 
   // 回归检查：首页按键兜底分发与网页全屏窗口级挂载。
   const playbackSource = fs.readFileSync(path.join(ROOT, 'app/src/main/java/tv/livehub/app/player/PlaybackSurface.kt'), 'utf8');
-  if (mainActivity.includes('onKey?.invoke(keyCode) ?: dispatchHome(keyCode)')) {
+  const mainActivityForKeyCheck = fs.readFileSync(path.join(ROOT, 'app/src/main/java/tv/livehub/app/MainActivity.kt'), 'utf8');
+  if (mainActivityForKeyCheck.includes('onKey?.invoke(keyCode) ?: dispatchHome(keyCode)')) {
     pass++; console.log('✓ 首页遥控器有直接兜底分发路径');
   } else {
     fail++; console.log('✗ 首页遥控器缺少直接兜底分发路径');
