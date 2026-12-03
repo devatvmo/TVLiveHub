@@ -546,10 +546,15 @@ function verifyThreeTierClassification(manifest) {
   const freeNames = ['第一剧场','风云剧场','怀旧剧场','世界地理','风云音乐','兵器科技','风云足球',
     '高尔夫·网球','女性时尚','央视文化精品','央视台球','电视指南','卫生健康'];
   const missingFree = freeNames.filter(n => !ids.some(id => id.endsWith('-' + n)));
-  if (cctv.channels.length === 30 && missingCctv.length === 0 && missingFree.length === 0) {
-    pass++; lines.push('✓ 央视频 30 个频道（CCTV-1~17 + 13 个限免数字频道）齐全');
+  const premiumStart = ids.indexOf('CCTV-世界地理');
+  const paidNames = ['世界地理','风云音乐','兵器科技','风云足球','高尔夫·网球','女性时尚','央视文化精品','央视台球','电视指南','卫生健康'];
+  const paidStillPresent = paidNames.filter(n => ids.some(id => id.endsWith('-' + n)));
+  if (cctv.channels.length === 20 && missingCctv.length === 0 &&
+      freeNames.filter(n => !['世界地理','风云音乐','兵器科技','风云足球','高尔夫·网球','女性时尚','央视文化精品','央视台球','电视指南','卫生健康'].includes(n)).every(n => ids.some(id => id.endsWith('-' + n))) &&
+      premiumStart === -1 && paidStillPresent.length === 0) {
+    pass++; lines.push('✓ 央视仅保留 CCTV-1~17 与前三个数字频道，世界地理及其后付费频道已移除');
   } else {
-    fail++; lines.push(`✗ 央视频频道不全: ${cctv.channels.length} 个, 缺 ${[...missingCctv, ...missingFree].join(',')}`);
+    fail++; lines.push(`✗ 央视付费频道清理异常: ${cctv.channels.length} 个，仍有 ${paidStillPresent.join(',')}`);
   }
   const cctvWeb = manifest.platforms.find(p => p.id === 'cctv-web');
   const cctvWebUrls = JSON.stringify(manifest.platforms).match(/tv\.cctv\.com\/live\//g) || [];
@@ -577,10 +582,17 @@ function verifyThreeTierClassification(manifest) {
     Array.isArray(c.urls) && c.urls.length === 1 && /^https:\/\/www\.yangshipin\.cn\/tv\/home\?pid=\d+$/.test(c.urls[0])
   );
   const satFallback = sat.channels.filter(c => c.playMode !== 'webpage');
-  if (sat.playMode === 'in-page-switch' && satDirect.length === 21 && directUrlsOk && satFallback.length === 9) {
-    pass++; lines.push('✓ 卫视 21 个官方 pid 频道走独立 H5 直达页，9 个无 pid 频道保留官网点选');
+  const mappedNames = ['山西卫视','内蒙古卫视','吉林卫视','云南卫视','西藏卫视','陕西卫视','甘肃卫视','青海卫视','宁夏卫视'];
+  const sourceMapOk = mappedNames.every(name => {
+    const c = sat.channels.find(x => x.name === name);
+    return c && (c.sourcePlatformId || (c.sourceUrl && c.sourcePlayMode === 'webpage' && Array.isArray(c.sourceMatchHosts)));
+  });
+  const localMap = { '山西卫视':'sxrtv','内蒙古卫视':'nmtv','吉林卫视':'jlntv','云南卫视':'yntv','陕西卫视':'snrtv','甘肃卫视':'gstv','宁夏卫视':'nxtv' };
+  const localMapOk = Object.entries(localMap).every(([name,id]) => sat.channels.find(c=>c.name===name)?.sourcePlatformId===id);
+  if (sat.playMode === 'in-page-switch' && satDirect.length === 21 && directUrlsOk && satFallback.length === 9 && sourceMapOk && localMapOk) {
+    pass++; lines.push('✓ 卫视 21 个央视频 pid 频道保留直达页，9 个无 pid 频道均改用地方广电/本省官网入口');
   } else {
-    fail++; lines.push(`✗ 卫视直达页配置异常: 直达=${satDirect.length}(url正确=${directUrlsOk}), 点选=${satFallback.length}, 平台模式=${sat.playMode}`);
+    fail++; lines.push(`✗ 卫视来源配置异常: 直达=${satDirect.length}(url正确=${directUrlsOk}), 其他=${satFallback.length}, 来源映射正确=${sourceMapOk && localMapOk}`);
   }
 
   // 3) 央视频道不得混入卫视，卫视类不得混入 CCTV
@@ -675,6 +687,13 @@ function verifyOfficialPlatformUrls(manifest) {
   if (manifest.platforms.some(p => p.id === 'example-direct') ||
       JSON.stringify(manifest).includes('https://example.com/live/1')) {
     bad.push('production manifest still contains example.com demo source');
+  }
+  for (const c of (manifest.platforms.find(p => p.id === 'satellite')?.channels || [])) {
+    for (const raw of [c.sourceUrl].filter(Boolean)) {
+      let host=''; try { host=new URL(raw).hostname.toLowerCase().replace(/^www\\./,''); } catch(e) { bad.push('satellite: invalid sourceUrl '+raw); continue; }
+      const allowed=(c.sourceMatchHosts||[]).some(h=>host===h||host.endsWith('.'+h));
+      if(!allowed) bad.push('satellite: '+host+' is outside sourceMatchHosts');
+    }
   }
   if (!bad.length) {
     pass++;
