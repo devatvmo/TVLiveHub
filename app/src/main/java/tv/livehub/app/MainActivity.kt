@@ -50,7 +50,7 @@ private val Panel = Color(0xFF111A28)
 private val Accent = Color(0xFF65A9FF)
 private val SecondaryText = Color(0xFFAAB7C9)
 // 首页版本标识：装新包后一眼确认拿到的是新版，避免误用旧缓存包。
-private const val APP_VERSION_LABEL = "v0.3.0-alpha.33"
+private const val APP_VERSION_LABEL = "v0.3.0-alpha.34"
 
 private class LiveRemoteController {
     var onKey: ((Int) -> Boolean)? = null
@@ -62,8 +62,51 @@ private class LiveRemoteController {
     fun dispatchHome(keyCode: Int): Boolean = onHomeKey?.invoke(keyCode) == true
 }
 
-/** 频道抽屉按平台（province）分组；indices 保存全局 channel 下标，换台仍走 selectedIndex。 */
+/** 频道抽屉分类；indices 保存全局 channel 下标，换台仍走 selectedIndex。 */
 private data class DrawerCategory(val name: String, val indices: List<Int>)
+
+/** 将平台名称统一转换为省级行政区名称；同省的多个官方平台合并到同一个频道列表。 */
+private fun drawerProvinceName(channel: PlaybackChannel): String {
+    val source = channel.province.ifBlank { channel.group }.trim()
+    return when {
+        source.contains("红河") -> "云南"
+        source.contains("深圳") -> "广东"
+        source.contains("北京时间") || source.contains("北京") -> "北京"
+        source.contains("内蒙古") -> "内蒙古"
+        source.contains("黑龙江") -> "黑龙江"
+        source.contains("广西") -> "广西"
+        source.contains("西藏") -> "西藏"
+        source.contains("新疆") -> "新疆"
+        source.contains("宁夏") -> "宁夏"
+        source.contains("海南") -> "海南"
+        source.contains("山西") -> "山西"
+        source.contains("吉林") -> "吉林"
+        source.contains("云南") -> "云南"
+        source.contains("贵州") -> "贵州"
+        source.contains("山东") -> "山东"
+        source.contains("福建") -> "福建"
+        source.contains("湖北") -> "湖北"
+        source.contains("陕西") -> "陕西"
+        source.contains("甘肃") -> "甘肃"
+        source.contains("青海") -> "青海"
+        source.contains("浙江") -> "浙江"
+        source.contains("广东") -> "广东"
+        source.contains("四川") -> "四川"
+        source.contains("河南") -> "河南"
+        source.contains("河北") -> "河北"
+        source.contains("辽宁") -> "辽宁"
+        source.contains("江苏") -> "江苏"
+        source.contains("安徽") -> "安徽"
+        source.contains("江西") -> "江西"
+        source.contains("湖南") -> "湖南"
+        source.contains("上海") -> "上海"
+        source.contains("北京") -> "北京"
+        source.contains("天津") -> "天津"
+        source.contains("重庆") -> "重庆"
+        source.contains("自定义") -> "自定义"
+        else -> source.ifBlank { "其他" }
+    }
+}
 
 class MainActivity : ComponentActivity() {
     private val remoteController = LiveRemoteController()
@@ -198,11 +241,26 @@ private fun TvLiveScreen(
             val key = when {
                 channel.id.startsWith("cctv-") || channel.id.startsWith("cctv") -> "央视"
                 channel.id.startsWith("satellite-") -> "卫视"
-                else -> "地方台"
+                else -> drawerProvinceName(channel)
             }
             grouped.getOrPut(key) { mutableListOf() }.add(index)
         }
+        // 央视、卫视固定在前；其余地方台按省级行政区顺序分别显示。
+        val provinceOrder = listOf(
+            "北京", "天津", "河北", "山西", "内蒙古", "辽宁", "吉林", "黑龙江",
+            "上海", "江苏", "浙江", "安徽", "福建", "江西", "山东", "河南",
+            "湖北", "湖南", "广东", "广西", "海南", "重庆", "四川", "贵州",
+            "云南", "西藏", "陕西", "甘肃", "青海", "宁夏", "新疆", "台湾",
+            "香港", "澳门", "自定义", "其他"
+        )
         grouped.map { (name, indices) -> DrawerCategory(name, indices) }
+            .sortedBy { category ->
+                when (category.name) {
+                    "央视" -> -2
+                    "卫视" -> -1
+                    else -> provinceOrder.indexOf(category.name).let { if (it < 0) Int.MAX_VALUE else it }
+                }
+            }
     }
 
     fun openDrawer() {
