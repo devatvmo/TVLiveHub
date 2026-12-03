@@ -714,6 +714,19 @@ function run() {
   pass += officialUrls.pass;
   fail += officialUrls.fail;
 
+  // 首页版本标识须与 build.gradle.kts 版本名一致，且显示平台/频道数供真机确认新包。
+  const gradle = fs.readFileSync(path.join(ROOT, 'app/build.gradle.kts'), 'utf8');
+  const versionName = (gradle.match(/versionName\s*=\s*"([^"]+)"/) || [])[1] || '';
+  const mainActivity = fs.readFileSync(path.join(ROOT, 'app/src/main/java/tv/livehub/app/MainActivity.kt'), 'utf8');
+  const labelMatch = mainActivity.match(/APP_VERSION_LABEL\s*=\s*"([^"]+)"/);
+  const homeLabel = labelMatch ? labelMatch[1] : '';
+  const hasCounts = mainActivity.includes('个平台') && mainActivity.includes('个频道');
+  if (versionName && homeLabel === 'v' + versionName && hasCounts) {
+    pass++; console.log('✓ 首页版本标识与 gradle 版本一致，且显示平台/频道数');
+  } else {
+    fail++; console.log(`✗ 首页标识异常: gradle=${versionName}, 首页=${homeLabel}, 计数标识=${hasCounts}`);
+  }
+
   console.log(`\n结果：通过 ${pass} / 失败 ${fail}`);
   process.exit(fail ? 1 : 0);
 }

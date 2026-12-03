@@ -49,6 +49,8 @@ private val Background = Color(0xFF070B12)
 private val Panel = Color(0xFF111A28)
 private val Accent = Color(0xFF65A9FF)
 private val SecondaryText = Color(0xFFAAB7C9)
+// 首页版本标识：装新包后一眼确认拿到的是新版，避免误用旧缓存包。
+private const val APP_VERSION_LABEL = "v0.3.0-alpha.23"
 
 private class LiveRemoteController {
     var onKey: ((Int) -> Boolean)? = null
@@ -648,7 +650,7 @@ private fun HomeScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text("网页通用播放器", color = Color.White, fontSize = 21.sp)
-                    Text("广电官方直播", color = SecondaryText, fontSize = 11.sp)
+                    Text("广电官方直播 · $APP_VERSION_LABEL", color = SecondaryText, fontSize = 11.sp)
                 }
                 Spacer(Modifier.weight(1f))
                 Text("首页", color = Color.White, fontSize = 15.sp)
@@ -763,7 +765,7 @@ private fun HomeScreen(
                     fontSize = 11.sp
                 )
                 Spacer(Modifier.weight(1f))
-                Text("${channels.size} 个频道资源", color = Color(0xFF829BB4), fontSize = 10.sp)
+                Text("$APP_VERSION_LABEL · ${provinces.size} 个平台 · ${channels.size} 个频道", color = Color(0xFF829BB4), fontSize = 10.sp)
             }
         }
     }
