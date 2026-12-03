@@ -758,6 +758,15 @@ function run() {
     fail++; console.log('✗ 网页全屏层未配置窗口级挂载');
   }
 
+  // 启动流程回归：当前测试版本直接进入直播页，返回键不再导航回首页。
+  if (mainActivityForKeyCheck.includes('var page by remember { mutableStateOf("live") }') &&
+      mainActivityForKeyCheck.includes('else -> exitConfirmOpen = true') &&
+      mainActivityForKeyCheck.includes('返回：退出应用')) {
+    pass++; console.log('✓ 启动直达直播页，返回键进入退出确认');
+  } else {
+    fail++; console.log('✗ 启动页或直播页返回键行为不符合临时跳过首页方案');
+  }
+
   // 首页版本标识须与 build.gradle.kts 版本名一致，且显示平台/频道数供真机确认新包。
   const gradle = fs.readFileSync(path.join(ROOT, 'app/build.gradle.kts'), 'utf8');
   const versionName = (gradle.match(/versionName\s*=\s*"([^"]+)"/) || [])[1] || '';

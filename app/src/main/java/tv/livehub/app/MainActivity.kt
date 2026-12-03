@@ -50,7 +50,7 @@ private val Panel = Color(0xFF111A28)
 private val Accent = Color(0xFF65A9FF)
 private val SecondaryText = Color(0xFFAAB7C9)
 // 首页版本标识：装新包后一眼确认拿到的是新版，避免误用旧缓存包。
-private const val APP_VERSION_LABEL = "v0.3.0-alpha.26"
+private const val APP_VERSION_LABEL = "v0.3.0-alpha.27"
 
 private class LiveRemoteController {
     var onKey: ((Int) -> Boolean)? = null
@@ -160,7 +160,7 @@ private fun TvLiveScreen(
     onDeleteChannel: (String) -> Unit
 ) {
     var selectedIndex by remember { mutableIntStateOf(0) }
-    var page by remember { mutableStateOf("home") }
+    var page by remember { mutableStateOf("live") }
     var drawerOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var infoVisible by remember { mutableStateOf(true) }
@@ -243,13 +243,12 @@ private fun TvLiveScreen(
     val cancelExitFocusRequester = remember { FocusRequester() }
 
     // One back-state machine is shared by Activity key dispatch and Compose system back.
-    // Close transient UI first, return from playback to Home, and confirm app exit from Home.
+    // Home is temporarily skipped: close transient UI first, then confirm app exit from playback.
     val handleBack: () -> Unit = {
         when {
             exitConfirmOpen -> exitConfirmOpen = false
             settingsOpen -> settingsOpen = false
             drawerOpen -> drawerOpen = false
-            page == "live" -> page = "home"
             else -> exitConfirmOpen = true
         }
     }
@@ -434,7 +433,13 @@ private fun TvLiveScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-        ) {        key("${selectedChannel.id}-$reloadToken") {
+        ) {
+        if (channels.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("暂无已登记的官方直播网页", color = Color.White, fontSize = 22.sp)
+            }
+        } else {
+            key("${selectedChannel.id}-$reloadToken") {
             LivePlaybackSurface(
                 channel = selectedChannel,
                 modifier = Modifier.fillMaxSize(),
@@ -442,6 +447,7 @@ private fun TvLiveScreen(
                 onError = { message -> playbackError = message },
                 onPageReady = { pageReady = true; playbackError = null; noContentHint = false }
             )
+            }
         }
 
         LaunchedEffect(selectedChannel.id, reloadToken, selectedChannel.playMode) {
@@ -491,9 +497,9 @@ private fun TvLiveScreen(
 
         Text(
             text = if (selectedChannel.playMode == "webpage") {
-                "方向键/确定：官网操作    菜单键：应用频道列表    频道+/-：切换入口    返回：首页"
+                "方向键/确定：官网操作    菜单键：应用频道列表    频道+/-：切换入口    返回：退出应用"
             } else {
-                "↑↓ 换台    OK/← 频道列表    菜单键 设置    返回 返回首页"
+                "↑↓ 换台    OK/← 频道列表    菜单键 设置    返回 退出应用"
             },
             color = Color(0x99FFFFFF),
             fontSize = 13.sp,
@@ -506,6 +512,30 @@ private fun TvLiveScreen(
                 onClose = { settingsOpen = false },
                 onAddChannel = onAddChannel,
                 onDeleteChannel = onDeleteChannel
+            )
+        }
+
+        if (exitConfirmOpen) {
+            AlertDialog(
+                onDismissRequest = { exitConfirmOpen = false },
+                title = { Text("退出 TVLiveHub？", color = Color.White) },
+                text = { Text("确定要退出应用吗？", color = SecondaryText) },
+                confirmButton = {
+                    TextButton(onClick = { activity?.finishAndRemoveTask() }) {
+                        Text("确定退出")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        modifier = Modifier.focusRequester(cancelExitFocusRequester),
+                        onClick = { exitConfirmOpen = false }
+                    ) {
+                        Text("取消")
+                    }
+                },
+                containerColor = Panel,
+                titleContentColor = Color.White,
+                textContentColor = SecondaryText
             )
         }
     }
