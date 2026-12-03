@@ -1,7 +1,7 @@
 {
   "_comment": "官方直播平台目录。网页模式直接打开原站；in-page-switch 仅用于已验证可统一切换的站点。各平台保留原站入口和可用备用来源。",
   "version": 3,
-  "_changelog": "v7：移除从世界地理开始的付费数字频道；9 个无央视频 pid 的卫视频道改用各自地方广电官方页面或入口。",
+  "_changelog": "v8：纠正 9 个卫视频道来源判断，恢复央视频优先；央视付费数字频道仍已移除。",
   "defaults": {
     "playMode": "in-page-switch",
     "muteOnSwitch": true,
@@ -209,7 +209,7 @@
       "namespace": "TVLive",
       "icon": "https://www.yangshipin.cn/favicon.ico",
       "needLogin": false,
-      "_comment": "央视频卫视来源全部保留；即使对应省份也接入地方广电，仍保留央视频作为备用官方来源。天津、重庆暂不纳入当前接入范围。",
+      "_comment": "卫视频道优先使用央视频官方频道列表及现有卫视适配逻辑；地方广电平台仍独立保留在各自省份分组，作为后续实测后的备选。天津、重庆暂不纳入当前接入范围。",
       "channels": [
         {
           "id": "北京卫视",
@@ -232,14 +232,12 @@
         {
           "id": "山西卫视",
           "name": "山西卫视",
-          "displayName": "山西卫视",
-          "sourcePlatformId": "sxrtv"
+          "displayName": "山西卫视"
         },
         {
           "id": "内蒙古卫视",
           "name": "内蒙古卫视",
-          "displayName": "内蒙古卫视",
-          "sourcePlatformId": "nmtv"
+          "displayName": "内蒙古卫视"
         },
         {
           "id": "辽宁卫视",
@@ -253,8 +251,7 @@
         {
           "id": "吉林卫视",
           "name": "吉林卫视",
-          "displayName": "吉林卫视",
-          "sourcePlatformId": "jlntv"
+          "displayName": "吉林卫视"
         },
         {
           "id": "黑龙江卫视",
@@ -412,48 +409,32 @@
         {
           "id": "云南卫视",
           "name": "云南卫视",
-          "displayName": "云南卫视",
-          "sourcePlatformId": "yntv"
+          "displayName": "云南卫视"
         },
         {
           "id": "西藏卫视",
           "name": "西藏卫视",
-          "displayName": "西藏卫视",
-          "sourceUrl": "https://www.vtibet.com/",
-          "sourcePlayMode": "webpage",
-          "sourceMatchHosts": [
-            "vtibet.com"
-          ],
-          "sourceNote": "西藏广播电视台官方网站入口；尚未验证该首页能否直接播放西藏卫视"
+          "displayName": "西藏卫视"
         },
         {
           "id": "陕西卫视",
           "name": "陕西卫视",
-          "displayName": "陕西卫视",
-          "sourcePlatformId": "snrtv"
+          "displayName": "陕西卫视"
         },
         {
           "id": "甘肃卫视",
           "name": "甘肃卫视",
-          "displayName": "甘肃卫视",
-          "sourcePlatformId": "gstv"
+          "displayName": "甘肃卫视"
         },
         {
           "id": "青海卫视",
           "name": "青海卫视",
-          "displayName": "青海卫视",
-          "sourceUrl": "https://www.qhbtv.com.cn/new_index/live/folder2646/",
-          "sourcePlayMode": "webpage",
-          "sourceMatchHosts": [
-            "qhbtv.com.cn"
-          ],
-          "sourceNote": "青海广播电视台长云网青海卫视官方页面；网页播放仍需电视盒子实测"
+          "displayName": "青海卫视"
         },
         {
           "id": "宁夏卫视",
           "name": "宁夏卫视",
-          "displayName": "宁夏卫视",
-          "sourcePlatformId": "nxtv"
+          "displayName": "宁夏卫视"
         },
         {
           "id": "新疆卫视",
