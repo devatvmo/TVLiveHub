@@ -46,11 +46,14 @@ class ManifestRepository(context: Context) {
                 val channels = platform.optJSONArray("channels") ?: JSONArray()
                 for (j in 0 until channels.length()) {
                     val c = channels.getJSONObject(j)
+                    // 频道级 playMode 可覆盖平台级：同一平台内部分频道走独立 H5 直达页
+                    // （如央视频卫视有官方 pid 的频道），其余仍走平台适配器点选。
+                    val channelPlayMode = c.optString("playMode", playMode)
                     val backups = mutableListOf<String>()
                     c.optJSONArray("urls")?.let { urls ->
                         for (k in 0 until urls.length()) backups.add(urls.optString(k))
                     }
-                    val primary = if (playMode == "direct-url" || playMode == "webpage") {
+                    val primary = if (channelPlayMode == "direct-url" || channelPlayMode == "webpage") {
                         backups.firstOrNull()?.also { backups.removeAt(0) } ?: homeUrl
                     } else {
                         homeUrl
@@ -64,7 +67,7 @@ class ManifestRepository(context: Context) {
                             group = province,
                             province = province,
                             officialPage = primary,
-                            playMode = playMode,
+                            playMode = channelPlayMode,
                             selector = selector,
                             enterFullscreenButton = enterBtn,
                             namespace = namespace,

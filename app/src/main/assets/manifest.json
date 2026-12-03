@@ -160,6 +160,110 @@
           "urls": [
             "https://m.yangshipin.cn/tv?pid=600001810"
           ]
+        },
+        {
+          "id": "CCTV-第一剧场",
+          "name": "CCTV 第一剧场",
+          "displayName": "CCTV 第一剧场",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600099658"
+          ]
+        },
+        {
+          "id": "CCTV-风云剧场",
+          "name": "CCTV 风云剧场",
+          "displayName": "CCTV 风云剧场",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600099620"
+          ]
+        },
+        {
+          "id": "CCTV-怀旧剧场",
+          "name": "CCTV 怀旧剧场",
+          "displayName": "CCTV 怀旧剧场",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600099637"
+          ]
+        },
+        {
+          "id": "CCTV-世界地理",
+          "name": "CCTV 世界地理",
+          "displayName": "CCTV 世界地理",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600099660"
+          ]
+        },
+        {
+          "id": "CCTV-风云音乐",
+          "name": "CCTV 风云音乐",
+          "displayName": "CCTV 风云音乐",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600099649"
+          ]
+        },
+        {
+          "id": "CCTV-兵器科技",
+          "name": "CCTV 兵器科技",
+          "displayName": "CCTV 兵器科技",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600099636"
+          ]
+        },
+        {
+          "id": "CCTV-风云足球",
+          "name": "CCTV 风云足球",
+          "displayName": "CCTV 风云足球",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600099659"
+          ]
+        },
+        {
+          "id": "CCTV-高尔夫·网球",
+          "name": "CCTV 高尔夫·网球",
+          "displayName": "CCTV 高尔夫·网球",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600099650"
+          ]
+        },
+        {
+          "id": "CCTV-女性时尚",
+          "name": "CCTV 女性时尚",
+          "displayName": "CCTV 女性时尚",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600099653"
+          ]
+        },
+        {
+          "id": "CCTV-央视文化精品",
+          "name": "CCTV 央视文化精品",
+          "displayName": "CCTV 央视文化精品",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600099652"
+          ]
+        },
+        {
+          "id": "CCTV-央视台球",
+          "name": "CCTV 央视台球",
+          "displayName": "CCTV 央视台球",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600099656"
+          ]
+        },
+        {
+          "id": "CCTV-电视指南",
+          "name": "CCTV 电视指南",
+          "displayName": "CCTV 电视指南",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600099651"
+          ]
+        },
+        {
+          "id": "CCTV-卫生健康",
+          "name": "CCTV 卫生健康",
+          "displayName": "CCTV 卫生健康",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002309"
+          ]
         }
       ],
       "options": {
@@ -188,12 +292,20 @@
         {
           "id": "北京卫视",
           "name": "北京卫视",
-          "displayName": "北京卫视"
+          "displayName": "北京卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002483"
+          ]
         },
         {
           "id": "河北卫视",
           "name": "河北卫视",
-          "displayName": "河北卫视"
+          "displayName": "河北卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002513"
+          ]
         },
         {
           "id": "山西卫视",
@@ -208,7 +320,11 @@
         {
           "id": "辽宁卫视",
           "name": "辽宁卫视",
-          "displayName": "辽宁卫视"
+          "displayName": "辽宁卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002532"
+          ]
         },
         {
           "id": "吉林卫视",
@@ -218,87 +334,155 @@
         {
           "id": "黑龙江卫视",
           "name": "黑龙江卫视",
-          "displayName": "黑龙江卫视"
+          "displayName": "黑龙江卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002506"
+          ]
         },
         {
           "id": "东方卫视",
           "name": "东方卫视",
-          "displayName": "东方卫视"
+          "displayName": "东方卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002521"
+          ]
         },
         {
           "id": "江苏卫视",
           "name": "江苏卫视",
-          "displayName": "江苏卫视"
+          "displayName": "江苏卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002520"
+          ]
         },
         {
           "id": "浙江卫视",
           "name": "浙江卫视",
-          "displayName": "浙江卫视"
+          "displayName": "浙江卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002475"
+          ]
         },
         {
           "id": "安徽卫视",
           "name": "安徽卫视",
-          "displayName": "安徽卫视"
+          "displayName": "安徽卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002493"
+          ]
         },
         {
           "id": "东南卫视",
           "name": "东南卫视",
-          "displayName": "东南卫视"
+          "displayName": "东南卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002490"
+          ]
         },
         {
           "id": "江西卫视",
           "name": "江西卫视",
-          "displayName": "江西卫视"
+          "displayName": "江西卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002505"
+          ]
         },
         {
           "id": "山东卫视",
           "name": "山东卫视",
-          "displayName": "山东卫视"
+          "displayName": "山东卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600152137"
+          ]
         },
         {
           "id": "河南卫视",
           "name": "河南卫视",
-          "displayName": "河南卫视"
+          "displayName": "河南卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002484"
+          ]
         },
         {
           "id": "湖北卫视",
           "name": "湖北卫视",
-          "displayName": "湖北卫视"
+          "displayName": "湖北卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002485"
+          ]
         },
         {
           "id": "湖南卫视",
           "name": "湖南卫视",
-          "displayName": "湖南卫视"
+          "displayName": "湖南卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002508"
+          ]
         },
         {
           "id": "广东卫视",
           "name": "广东卫视",
-          "displayName": "广东卫视"
+          "displayName": "广东卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002509"
+          ]
         },
         {
           "id": "深圳卫视",
           "name": "深圳卫视",
-          "displayName": "深圳卫视"
+          "displayName": "深圳卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002516"
+          ]
         },
         {
           "id": "广西卫视",
           "name": "广西卫视",
-          "displayName": "广西卫视"
+          "displayName": "广西卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002498"
+          ]
         },
         {
           "id": "海南卫视",
           "name": "海南卫视",
-          "displayName": "海南卫视"
+          "displayName": "海南卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002531"
+          ]
         },
         {
           "id": "四川卫视",
           "name": "四川卫视",
-          "displayName": "四川卫视"
+          "displayName": "四川卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002525"
+          ]
         },
         {
           "id": "贵州卫视",
           "name": "贵州卫视",
-          "displayName": "贵州卫视"
+          "displayName": "贵州卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600002503"
+          ]
         },
         {
           "id": "云南卫视",
@@ -333,7 +517,11 @@
         {
           "id": "新疆卫视",
           "name": "新疆卫视",
-          "displayName": "新疆卫视"
+          "displayName": "新疆卫视",
+          "playMode": "webpage",
+          "urls": [
+            "https://m.yangshipin.cn/tv?pid=600193252"
+          ]
         }
       ],
       "options": {

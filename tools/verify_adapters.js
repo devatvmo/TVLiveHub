@@ -451,19 +451,22 @@ function verifyThreeTierClassification(manifest) {
     /^https:\/\/m\.yangshipin\.cn\/tv\?pid=\d+$/.test(c.urls[0])
   );
   if (cctv.playMode === 'webpage' && yspUrlsValid) {
-    pass++; lines.push('✓ 央视频 17 个频道均指向独立官方 H5 直播页（WebView 原站播放）');
+    pass++; lines.push('✓ 央视频 30 个频道均指向独立官方 H5 直播页（WebView 原站播放）');
   } else {
     fail++; lines.push('✗ 央视频频道未全部配置为官方 H5 直播页');
   }
 
-  // 1) 央视频保留 CCTV-1~17；央视网 tv.cctv.com 源为 Flash 页面，WebView 无法播放，已整体移除。
+  // 1) 央视频 CCTV-1~17 + 13 个官方限免数字频道；央视网 tv.cctv.com Flash 页面整体移除。
   const ids = cctv.channels.map(c => c.id);
   const missingCctv = [];
   for (let i = 1; i <= 17; i++) if (!ids.includes('CCTV-' + i)) missingCctv.push('CCTV-' + i);
-  if (cctv.channels.length === 17 && missingCctv.length === 0) {
-    pass++; lines.push('✓ 央视频保留 CCTV-1~17 共 17 个频道');
+  const freeNames = ['第一剧场','风云剧场','怀旧剧场','世界地理','风云音乐','兵器科技','风云足球',
+    '高尔夫·网球','女性时尚','央视文化精品','央视台球','电视指南','卫生健康'];
+  const missingFree = freeNames.filter(n => !ids.some(id => id.endsWith('-' + n)));
+  if (cctv.channels.length === 30 && missingCctv.length === 0 && missingFree.length === 0) {
+    pass++; lines.push('✓ 央视频 30 个频道（CCTV-1~17 + 13 个限免数字频道）齐全');
   } else {
-    fail++; lines.push(`✗ 央视频频道不全: ${cctv.channels.length} 个, 缺 ${missingCctv.join(',')}`);
+    fail++; lines.push(`✗ 央视频频道不全: ${cctv.channels.length} 个, 缺 ${[...missingCctv, ...missingFree].join(',')}`);
   }
   const cctvWeb = manifest.platforms.find(p => p.id === 'cctv-web');
   const cctvWebUrls = JSON.stringify(manifest.platforms).match(/tv\.cctv\.com\/live\//g) || [];
@@ -485,8 +488,20 @@ function verifyThreeTierClassification(manifest) {
     fail++; lines.push(`✗ 卫视清单异常: ${sat.channels.length} 个，缺失 ${missingRestored.join(',')}，暂缓地区 ${deferredPresent.join(',')}`);
   }
 
+  // 2b) 有官方 pid 的卫视频道走频道级 webpage 独立直达页；无 pid 的仍走平台适配器点选。
+  const satDirect = sat.channels.filter(c => c.playMode === 'webpage');
+  const directUrlsOk = satDirect.every(c =>
+    Array.isArray(c.urls) && c.urls.length === 1 && /^https:\/\/m\.yangshipin\.cn\/tv\?pid=\d+$/.test(c.urls[0])
+  );
+  const satFallback = sat.channels.filter(c => c.playMode !== 'webpage');
+  if (sat.playMode === 'in-page-switch' && satDirect.length === 21 && directUrlsOk && satFallback.length === 9) {
+    pass++; lines.push('✓ 卫视 21 个官方 pid 频道走独立 H5 直达页，9 个无 pid 频道保留官网点选');
+  } else {
+    fail++; lines.push(`✗ 卫视直达页配置异常: 直达=${satDirect.length}(url正确=${directUrlsOk}), 点选=${satFallback.length}, 平台模式=${sat.playMode}`);
+  }
+
   // 3) 央视频道不得混入卫视，卫视类不得混入 CCTV
-  if (cctv.channels.every(c => /^CCTV-\d+$/.test(c.id)) && sat.channels.every(c => /卫视$/.test(c.id))) {
+  if (cctv.channels.every(c => /^CCTV-/.test(c.id)) && sat.channels.every(c => /卫视$/.test(c.id))) {
     pass++; lines.push('✓ 央视/卫视两类频道互不混入');
   } else {
     fail++; lines.push('✗ 央视/卫视两类频道混入对方内容');
