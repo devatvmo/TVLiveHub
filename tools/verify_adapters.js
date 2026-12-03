@@ -440,9 +440,9 @@ function verifyYangshipinFullscreenAdapter(manifest) {
   for (const id of ids) {
     const platform = manifest.platforms.find(p => p.id === id);
     if (platform && platform.webpageFullscreenAdapter === expected) {
-      pass++; lines.push(\`✓ \${id} 已登记央视频 H5 全屏适配器\`);
+      pass++; lines.push(`✓ ${id} 已登记央视频 H5 全屏适配器`);
     } else {
-      fail++; lines.push(\`✗ \${id} 未登记央视频 H5 全屏适配器\`);
+      fail++; lines.push(`✗ ${id} 未登记央视频 H5 全屏适配器`);
     }
   }
   const adapterPath = path.join(ASSETS_DIR, expected);
@@ -486,7 +486,7 @@ function verifyYangshipinFullscreenAdapter(manifest) {
   try {
     vm.runInContext(fs.readFileSync(adapterPath, 'utf8'), ctx, { filename: expected, timeout: 3000 });
   } catch (e) {
-    lines.push(\`✗ 央视频 H5 全屏脚本执行异常: \${e.message}\`);
+    lines.push(`✗ 央视频 H5 全屏脚本执行异常: ${e.message}`);
     fail++;
     return { pass, fail, lines };
   }
@@ -501,7 +501,7 @@ function verifyYangshipinFullscreenAdapter(manifest) {
     [video.style.getPropertyValue('object-fit') === 'contain', '视频保持等比显示'],
   ];
   for (const [ok, label] of checks) {
-    if (ok) pass++; else { fail++; lines.push(\`✗ \${label}\`); }
+    if (ok) pass++; else { fail++; lines.push(`✗ ${label}`); }
   }
   const source = fs.readFileSync(adapterPath, 'utf8');
   if (!/\.play\s*\(/.test(source) && !/loadUrl\s*\(/.test(source) &&
