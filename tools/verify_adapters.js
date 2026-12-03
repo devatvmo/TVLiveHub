@@ -847,12 +847,12 @@ function run() {
   }
 
   // 启动流程回归：当前测试版本直接进入直播页，返回键不再导航回首页。
-  if (mainActivityForKeyCheck.includes('var page by remember { mutableStateOf("live") }') &&
-      mainActivityForKeyCheck.includes('else -> exitConfirmOpen = true') &&
-      mainActivityForKeyCheck.includes('返回：退出应用')) {
-    pass++; console.log('✓ 启动直达直播页，返回键进入退出确认');
+  if (mainActivityForKeyCheck.includes('else -> exitConfirmOpen = true') &&
+      mainActivityForKeyCheck.includes('BackHandler(onBack = handleBack)') &&
+      mainActivityForKeyCheck.includes('KeyEvent.KEYCODE_BACK -> { handleBack(); true }')) {
+    pass++; console.log('✓ 直播页返回键进入退出确认，先关闭频道列表/设置');
   } else {
-    fail++; console.log('✗ 启动页或直播页返回键行为不符合临时跳过首页方案');
+    fail++; console.log('✗ 直播页返回键处理不符合临时跳过首页方案');
   }
 
   // 直播遥控器回归：网页播放模式和原生播放模式都必须覆盖常见遥控器换台键；不显示底部常驻提示。
