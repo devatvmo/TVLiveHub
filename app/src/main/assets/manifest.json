@@ -191,8 +191,6 @@
         "muteOnSwitch": true,
         "waitMs": 1200
       },
-      "webpageEntry": true,
-      "webpageEntryName": "打开央视频官方网站",
       "_comment_channels": "央视频改为原站网页模式，不再依赖旧版 DOM 点击适配器。每个频道使用央视频官方 H5 直播页 /tv?pid=<官方频道页面 ID>；WebView 直接交给官网处理登录、播放、清晰度和频道策略，不提取媒体流。"
     },
     {
@@ -449,9 +447,7 @@
       "options": {
         "muteOnSwitch": true,
         "waitMs": 1200
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "btime",
@@ -511,9 +507,7 @@
       "options": {
         "muteOnSwitch": true,
         "waitMs": 1200
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "nmtv",
@@ -633,9 +627,7 @@
       "options": {
         "muteOnSwitch": true,
         "waitMs": 1200
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "yntv",
@@ -675,9 +667,7 @@
       "options": {
         "muteOnSwitch": true,
         "waitMs": 1200
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "gzstv",
@@ -732,9 +722,7 @@
       "options": {
         "muteOnSwitch": true,
         "waitMs": 1200
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "sdtv",
@@ -832,9 +820,7 @@
         "muteOnSwitch": true,
         "waitMs": 1200,
         "clearBeforeLoad": true
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "fjtv",
@@ -906,9 +892,7 @@
         "muteOnSwitch": true,
         "waitMs": 1200,
         "clearBeforeLoad": true
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "sxrtv",
@@ -959,9 +943,7 @@
         "muteOnSwitch": true,
         "waitMs": 1200,
         "clearBeforeLoad": false
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "jlntv",
@@ -1058,9 +1040,7 @@
         "muteOnSwitch": true,
         "waitMs": 1200,
         "clearBeforeLoad": false
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "hljtv",
@@ -1141,9 +1121,7 @@
         "muteOnSwitch": true,
         "waitMs": 1200,
         "clearBeforeLoad": true
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "hnntv",
@@ -1199,9 +1177,7 @@
         "muteOnSwitch": true,
         "waitMs": 1200,
         "clearBeforeLoad": false
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "hbtv",
@@ -1274,9 +1250,7 @@
         "muteOnSwitch": true,
         "waitMs": 1200,
         "clearBeforeLoad": true
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "snrtv",
@@ -1339,9 +1313,7 @@
         "muteOnSwitch": true,
         "waitMs": 1200,
         "clearBeforeLoad": false
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "gstv",
@@ -1392,9 +1364,7 @@
         "muteOnSwitch": true,
         "waitMs": 1200,
         "clearBeforeLoad": false
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "xjtvs",
@@ -1445,9 +1415,7 @@
         "muteOnSwitch": true,
         "waitMs": 1200,
         "clearBeforeLoad": false
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     },
     {
       "id": "nxtv",
@@ -1485,9 +1453,7 @@
         "muteOnSwitch": true,
         "waitMs": 1200,
         "clearBeforeLoad": false
-      },
-      "webpageEntry": true,
-      "webpageEntryName": "打开官方网站直播页"
+      }
     }
   ]
 }
