@@ -50,7 +50,7 @@ private val Panel = Color(0xFF111A28)
 private val Accent = Color(0xFF65A9FF)
 private val SecondaryText = Color(0xFFAAB7C9)
 // 首页版本标识：装新包后一眼确认拿到的是新版，避免误用旧缓存包。
-private const val APP_VERSION_LABEL = "v0.3.0-alpha.36"
+private const val APP_VERSION_LABEL = "v0.3.0-alpha.37"
 
 /** Android 窗口级透明控制层：只接管遥控器，不覆盖网页画面或拦截播放器触摸。 */
 private class LiveControlLayer {
@@ -495,6 +495,13 @@ private fun TvLiveScreen(
             .fillMaxSize()
             .background(Color.Black)
         ) {
+        // 临时遥控器诊断：用于区分方向键是否到达 Activity，以及应用是否接管。
+        Text(
+            text = "遥控器：${remoteController.diagText}    当前频道：${selectedChannel.name}",
+            color = Color(0x99FFFFFF),
+            fontSize = 11.sp,
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).zIndex(10f)
+        )
         if (channels.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("暂无已登记的官方直播网页", color = Color.White, fontSize = 22.sp)
