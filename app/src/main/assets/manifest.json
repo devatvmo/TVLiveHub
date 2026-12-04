@@ -733,7 +733,7 @@
       "matchHosts": [
         "iqilu.com"
       ],
-      "adapter": "adapters/direct-url.template.js",
+      "adapter": "adapters/sdtv.js",
       "namespace": "SdLive",
       "icon": "https://www.iqilu.com/favicon.ico",
       "needLogin": false,
@@ -821,7 +821,8 @@
         "muteOnSwitch": true,
         "waitMs": 1200,
         "clearBeforeLoad": true
-      }
+      },
+      "_comment_adapter": "山东专用适配器：识别 #player-id 本身或其内部 video，处理 TCPlayer/HLS 自动播放、#mask 遮罩和电视全屏；每频道仍加载齐鲁网官方独立直播页。"
     },
     {
       "id": "fjtv",
@@ -1052,7 +1053,7 @@
         "dbw.cn",
         "hljtv.com"
       ],
-      "adapter": "adapters/direct-url.template.js",
+      "adapter": "adapters/hljtv.js",
       "namespace": "HljLive",
       "icon": "https://www.dbw.cn/favicon.ico",
       "needLogin": false,
@@ -1122,7 +1123,8 @@
         "muteOnSwitch": true,
         "waitMs": 1200,
         "clearBeforeLoad": true
-      }
+      },
+      "_comment_adapter": "黑龙江专用适配器：针对东北网 VPlayer 的 #mse/video 动态结构铺满电视视口；保留官网播放器与原有 HLS 请求。"
     },
     {
       "id": "hnntv",
