@@ -17,8 +17,6 @@ class ManifestRepository(context: Context) {
 
     fun loadChannels(): List<PlaybackChannel> {
         val result = mutableListOf<PlaybackChannel>()
-        // A platform can expose its original website as a fallback entry. Deduplicate shared portals.
-        val websiteUrls = mutableSetOf<String>()
         try {
             val json = appContext.assets.open("manifest.json").bufferedReader().use { it.readText() }
             val root = JSONObject(json)
@@ -116,26 +114,6 @@ class ManifestRepository(context: Context) {
                             trustedHosts = effectiveHosts,
                             needLogin = effectiveNeedLogin,
                             icon = sourcePlatform?.optString("icon")?.ifBlank { null } ?: platform.optString("icon").ifBlank { null }
-                        )
-                    )
-                }
-                // Open the broadcaster's own player and channel controls inside native WebView.
-                if (platform.optBoolean("webpageEntry", false) &&
-                    homeUrl.isNotBlank() && websiteUrls.add(homeUrl)
-                ) {
-                    result.add(
-                        PlaybackChannel(
-                            id = "${platform.optString("id")}-official-webpage",
-                            name = platform.optString("webpageEntryName", "官方网站直播页"),
-                            group = province,
-                            province = province,
-                            officialPage = homeUrl,
-                            playMode = "webpage",
-                            namespace = "OfficialPage",
-                            webpageFullscreenAsset = webpageFullscreenAdapter,
-                            trustedHosts = trustedHosts,
-                            needLogin = needLogin,
-                            icon = platform.optString("icon").ifBlank { null }
                         )
                     )
                 }
