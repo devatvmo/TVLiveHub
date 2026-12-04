@@ -199,7 +199,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TvLiveScreen(
     channels: List<PlaybackChannel>,
-    remoteController: LiveRemoteController,
+    remoteController: LiveControlLayer,
     onAddChannel: (PlaybackChannel) -> Unit,
     onDeleteChannel: (String) -> Unit
 ) {
@@ -596,7 +596,7 @@ private fun HomeScreen(
     channels: List<PlaybackChannel>,
     selectedIndex: Int,
     focusRequester: FocusRequester,
-    remoteController: LiveRemoteController,
+    remoteController: LiveControlLayer,
     onOpenLive: (Int) -> Unit
 ) {
     val columns = 4
