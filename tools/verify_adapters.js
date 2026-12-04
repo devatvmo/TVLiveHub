@@ -298,6 +298,41 @@ function verifyTvFullscreenAdapters(manifest) {
 }
 
 /** 山东 direct-url 专项：模板必须按 hideSelectors 配置隐藏页面黑遮罩（#mask），否则有声音没图像。 */
+
+/** 山东与黑龙江 direct-url 独立适配器：确认宿主确实会加载专用 JS，且全屏/播放契约存在。 */
+function verifyProvinceDirectUrlAdapters(manifest) {
+  const cases = [
+    { id: 'sdtv', file: 'adapters/sdtv.js',
+      required: ['#player-id', '#mask', 'video.play()', '100vh', 'notifyPlaying'],
+      label: '山东 TCPlayer/HLS 专用适配器（视频识别、播放启动、遮罩与全屏）' },
+    { id: 'hljtv', file: 'adapters/hljtv.js',
+      required: ['#mse', '100vh', 'object-fit', 'video.play()', 'notifyPlaying'],
+      label: '黑龙江 VPlayer 专用适配器（动态 video 与全屏铺满）' }
+  ];
+  const lines = [];
+  let pass = 0, fail = 0;
+  const playback = fs.readFileSync(path.join(ROOT, 'app/src/main/java/tv/livehub/app/player/PlaybackSurface.kt'), 'utf8');
+  if (playback.includes('customDirectAdapter') && playback.includes('readAsset(context, customDirectAdapter)')) {
+    pass++; lines.push('✓ direct-url 模式支持按平台加载独立 JS');
+  } else {
+    fail++; lines.push('✗ direct-url 模式未接入平台独立 JS 加载逻辑');
+  }
+  for (const item of cases) {
+    const platform = manifest.platforms.find(p => p.id === item.id);
+    if (!platform || platform.playMode !== 'direct-url' || platform.adapter !== item.file) {
+      fail++; lines.push('✗ ' + item.id + ' 未绑定正确的专用适配器'); continue;
+    }
+    const source = fs.readFileSync(path.join(ASSETS_DIR, item.file), 'utf8');
+    const missing = item.required.filter(token => !source.includes(token));
+    if (missing.length) {
+      fail++; lines.push('✗ ' + item.id + ' 专用适配器缺少: ' + missing.join(', '));
+    } else {
+      pass++; lines.push('✓ ' + item.label);
+    }
+  }
+  return { pass, fail, lines };
+}
+
 function verifyDirectUrlOverlayHiding(manifest) {
   const platform = manifest.platforms.find(p => p.id === 'sdtv');
   if (!platform) return { pass: 0, fail: 1, lines: ['✗ sdtv 平台配置缺失'] };
@@ -827,6 +862,11 @@ function run() {
   yangshipinFullscreen.lines.forEach(line => console.log(line));
   pass += yangshipinFullscreen.pass;
   fail += yangshipinFullscreen.fail;
+
+  const provinceDirect = verifyProvinceDirectUrlAdapters(manifest);
+  provinceDirect.lines.forEach(line => console.log(line));
+  pass += provinceDirect.pass;
+  fail += provinceDirect.fail;
 
   const direct = verifyDirectUrlOverlayHiding(manifest);
   direct.lines.forEach(line => console.log(line));
