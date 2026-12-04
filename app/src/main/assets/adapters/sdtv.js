@@ -40,7 +40,7 @@
     style.textContent =
       'html,body{width:100%!important;height:100%!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#000!important;}' +
       '#player-id,.tcplayer,.video-js,.tcplayer-dimensions{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;background:#000!important;z-index:2147483000!important;}' +
-      '#player-id video,.tcplayer video,.video-js video,.vjs-tech{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;object-fit:fill!important;object-position:center center!important;background:#000!important;}' +
+      'video#player-id,#player-id video,.tcplayer video,.video-js video,.vjs-tech{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;object-fit:fill!important;object-position:center center!important;background:#000!important;}' +
       '#mask{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}';
     (document.head || document.documentElement).appendChild(style);
   }
