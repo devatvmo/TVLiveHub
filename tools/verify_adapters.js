@@ -257,7 +257,7 @@ function verifyYntvFullscreen(manifest) {
 function verifyTvFullscreenAdapters(manifest) {
   const cases = [
     { id: 'gzstv', name: '贵州卫视', styleId: '__tvlive_style__',
-      need: ['#vPlayer', '.videoplayer-wrap', 'position:fixed', '100vw', 'object-fit:contain', '.page-header'],
+      need: ['#vPlayer', '.videoplayer-wrap', 'position:fixed', '100vw', 'object-fit:contain', '.page-header', 'object-fit:cover', '100vh', 'object-position:center center'],
       desc: '播放器祖先链铺满 + 页头视觉隐藏' },
     { id: 'jlntv', name: '吉林卫视', styleId: '__tvlive_style__',
       need: ['#live-player', '.tv-wp', 'position:fixed', '100vw', 'object-fit:contain', '.list-wp'],
