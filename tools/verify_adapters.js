@@ -880,6 +880,14 @@ function run() {
     fail++; console.log('✗ 官网原生播放器/全屏协同条件不完整');
   }
   const nmtvPlatform = JSON.parse(fs.readFileSync(MANIFEST, 'utf8')).platforms.find(p => p.id === 'nmtv');
+  const playbackSurfaceForNmtv = fs.readFileSync(path.join(ROOT, 'app/src/main/java/tv/livehub/app/player/PlaybackSurface.kt'), 'utf8');
+  if (playbackSurfaceForNmtv.includes('channel.namespace == "NMLive"') &&
+      playbackSurfaceForNmtv.includes('"switchToRetry"') &&
+      playbackSurfaceForNmtv.includes('__TVLiveLastSwitchResult')) {
+    pass++; console.log('✓ 内蒙古频道切换等待官网频道列表就绪，并记录实际切换结果');
+  } else {
+    fail++; console.log('✗ 内蒙古频道切换缺少延迟重试或结果记录');
+  }
   if (nmtvPlatform && nmtvPlatform.playMode === 'in-page-switch' &&
       nmtvPlatform.adapter === 'adapters/nmtv.js' &&
       nmtvPlatform.homeUrl === 'https://www.nmtv.cn/liveTv') {
