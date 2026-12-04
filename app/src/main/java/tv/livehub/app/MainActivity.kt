@@ -50,7 +50,7 @@ private val Panel = Color(0xFF111A28)
 private val Accent = Color(0xFF65A9FF)
 private val SecondaryText = Color(0xFFAAB7C9)
 // 首页版本标识：装新包后一眼确认拿到的是新版，避免误用旧缓存包。
-private const val APP_VERSION_LABEL = "v0.3.0-alpha.37"
+private const val APP_VERSION_LABEL = "v0.3.0-alpha.38"
 
 /** Android 窗口级透明控制层：只接管遥控器，不覆盖网页画面或拦截播放器触摸。 */
 private class LiveControlLayer {
@@ -226,7 +226,8 @@ private fun TvLiveScreen(
 
     val selectedChannel = channels.getOrNull(selectedIndex.coerceIn(0, (channels.size - 1).coerceAtLeast(0)))
         ?: PlaybackChannel(id = "empty-channel", name = "暂无频道", playMode = "webpage")
-    val waitingForSurface = if (selectedChannel.playMode == "webpage") !pageReady else !firstFrame
+        // 所有播放模式统一等待真实视频首帧；网页加载完成不等于直播画面已出现。
+    val waitingForSurface = !firstFrame
     val rootFocusRequester = remember { FocusRequester() }
     val homeFocusRequester = remember { FocusRequester() }
     var drawerFocusedIndex by remember { mutableIntStateOf(0) }
@@ -519,10 +520,8 @@ private fun TvLiveScreen(
         }
 
         LaunchedEffect(selectedChannel.id, reloadToken, selectedChannel.playMode) {
-            if (selectedChannel.playMode != "webpage") {
-                delay(10000)
-                if (!firstFrame && playbackError == null) noContentHint = true
-            }
+            delay(10000)
+            if (!firstFrame && playbackError == null) noContentHint = true
         }
 
         if (channels.isNotEmpty() && waitingForSurface) {
