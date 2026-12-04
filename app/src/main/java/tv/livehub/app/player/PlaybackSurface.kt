@@ -407,8 +407,17 @@ private fun ConfigDrivenWebViewSurface(
                         }
                         view.evaluateJavascript(FIRST_FRAME_PROBE, null)
                     } else if (channel.playMode == "direct-url") {
-                        readAsset(context, "templates/direct-url.template.js")?.let { template ->
-                            view.evaluateJavascript(fillDirectTemplate(template, channel), null)
+                        // 直达播放页默认使用通用模板；平台声明独立适配器时优先加载专用 JS。
+                        val customDirectAdapter = channel.adapterAsset
+                            ?.takeIf { it != "adapters/direct-url.template.js" && it != "templates/direct-url.template.js" }
+                        if (customDirectAdapter != null) {
+                            readAsset(context, customDirectAdapter)?.let { script ->
+                                view.evaluateJavascript(script, null)
+                            }
+                        } else {
+                            readAsset(context, "templates/direct-url.template.js")?.let { template ->
+                                view.evaluateJavascript(fillDirectTemplate(template, channel), null)
+                            }
                         }
                     } else {
                         channel.adapterAsset?.let { path ->
