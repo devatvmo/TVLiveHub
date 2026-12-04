@@ -896,6 +896,24 @@ function run() {
     fail++; console.log('✗ 内蒙古试点未保留官网原生播放器入口');
   }
 
+  // 央视频卫视频道与内蒙古一样，频道列表由网页异步渲染，宿主必须调用 switchToRetry。
+  if (playbackSurfaceForNmtv.includes('channel.namespace == "NMLive" || channel.namespace == "TVLive"') &&
+      playbackSurfaceForNmtv.includes('val switchMethod = if') &&
+      playbackSurfaceForNmtv.includes('"switchToRetry"')) {
+    pass++; console.log('✓ 央视频卫视与内蒙古适配器均等待频道列表渲染后再切台');
+  } else {
+    fail++; console.log('✗ 央视频卫视未启用频道列表延迟重试');
+  }
+
+  // 所有播放模式必须遮住网页直到真实视频首帧，不能把网页加载完成当作播放就绪。
+  if (mainActivityForKeyCheck.includes('val waitingForSurface = !firstFrame') &&
+      !mainActivityForKeyCheck.includes('val waitingForSurface = if (selectedChannel.playMode == "webpage")') &&
+      mainActivityForKeyCheck.includes('if (!firstFrame && playbackError == null) noContentHint = true')) {
+    pass++; console.log('✓ 所有直播模式均等待视频首帧，超时仍保留等待提示');
+  } else {
+    fail++; console.log('✗ 网页模式仍可能在视频首帧前露出网页内容');
+  }
+
   // 启动流程回归：当前测试版本直接进入直播页，返回键不再导航回首页。
   if (mainActivityForKeyCheck.includes('else -> exitConfirmOpen = true') &&
       mainActivityForKeyCheck.includes('BackHandler(onBack = handleBack)') &&
