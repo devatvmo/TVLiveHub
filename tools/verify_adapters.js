@@ -860,6 +860,29 @@ function run() {
     fail++; console.log('✗ 网页全屏层未配置窗口级挂载');
   }
 
+  // 遥控器全局按键归一化：部分电视盒子把实体上下键报告为 Android PageUp/PageDown (92/93)。
+  if (mainActivityForKeyCheck.includes('KeyEvent.KEYCODE_PAGE_UP -> KeyEvent.KEYCODE_DPAD_UP') &&
+      mainActivityForKeyCheck.includes('KeyEvent.KEYCODE_PAGE_DOWN -> KeyEvent.KEYCODE_DPAD_DOWN') &&
+      mainActivityForKeyCheck.includes('normalizeRemoteKey(event.keyCode)')) {
+    pass++; console.log('✓ Activity 入口统一将实体遥控器 92/93 映射为上下键，覆盖直播、频道列表及首页');
+  } else {
+    fail++; console.log('✗ 遥控器 92/93 未在 Activity 入口统一映射');
+  }
+  if (mainActivityForKeyCheck.includes('drawerColumnIndex = (drawerColumnIndex + delta).coerceIn(0, 1)') &&
+      mainActivityForKeyCheck.includes('KeyEvent.KEYCODE_DPAD_UP -> { moveDrawerFocus(-1); true }') &&
+      mainActivityForKeyCheck.includes('KeyEvent.KEYCODE_DPAD_DOWN -> { moveDrawerFocus(1); true }')) {
+    pass++; console.log('✓ 频道列表两列均有上下移动逻辑，焦点范围与两列布局一致');
+  } else {
+    fail++; console.log('✗ 频道列表上下移动或两列焦点范围异常');
+  }
+  if (mainActivityForKeyCheck.includes('.fillMaxWidth(0.38f)') &&
+      !mainActivityForKeyCheck.includes('Modifier.fillMaxSize().background(Color(0x99000000)).zIndex(5f)') &&
+      !mainActivityForKeyCheck.includes('// 3. 官方节目单栏')) {
+    pass++; console.log('✓ 频道列表限制在左侧 38%，移除全屏遮罩和第三列节目单');
+  } else {
+    fail++; console.log('✗ 频道列表仍占用全屏或保留第三列');
+  }
+
   // 统一透明控制层回归：按键在 Activity 窗口层先处理，网页播放器仍保留触摸/全屏能力。
   const dispatchStart = mainActivityForKeyCheck.indexOf('override fun dispatchKeyEvent(event: KeyEvent)');
   const dispatchSuper = mainActivityForKeyCheck.indexOf('return super.dispatchKeyEvent(event)', dispatchStart);
