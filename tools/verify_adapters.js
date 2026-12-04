@@ -265,6 +265,9 @@ function verifyTvFullscreenAdapters(manifest) {
     { id: 'sxrtv', name: '山西卫视', styleId: '__tvlive_style_sx__',
       need: ['#showplayerbox', '._tdp_poster', '._tdp_buffer', 'position:fixed', '100vw', 'object-fit:contain'],
       desc: '隐藏 tidePlayer 海报/缓冲遮罩（有声音没图像修复）' },
+    { id: 'xjtvs', name: '新疆卫视', styleId: '__tvlive_style__',
+      need: ['#dplayer', '.dplayer-video-wrap', 'position:fixed', '100vw', '100vh', 'object-fit:contain'],
+      desc: '新疆 DPlayer 固定铺满视口，视频保持等比显示' },
   ];
   const lines = [];
   let pass = 0, fail = 0;
