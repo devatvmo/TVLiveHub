@@ -50,9 +50,10 @@ private val Panel = Color(0xFF111A28)
 private val Accent = Color(0xFF65A9FF)
 private val SecondaryText = Color(0xFFAAB7C9)
 // 首页版本标识：装新包后一眼确认拿到的是新版，避免误用旧缓存包。
-private const val APP_VERSION_LABEL = "v0.3.0-alpha.34"
+private const val APP_VERSION_LABEL = "v0.3.0-alpha.35"
 
-private class LiveRemoteController {
+/** Android 窗口级透明控制层：只接管遥控器，不覆盖网页画面或拦截播放器触摸。 */
+private class LiveControlLayer {
     var onKey: ((Int) -> Boolean)? = null
     var onHomeKey: ((Int) -> Boolean)? = null
     // 首页遥控器诊断：把按键码与处理结果直接显示出来，便于真机定位“上下键不动”。
@@ -109,7 +110,7 @@ private fun drawerProvinceName(channel: PlaybackChannel): String {
 }
 
 class MainActivity : ComponentActivity() {
-    private val remoteController = LiveRemoteController()
+    private val remoteController = LiveControlLayer()
 
     private lateinit var manifestRepository: ManifestRepository
     private lateinit var configStore: ChannelConfigStore
@@ -128,7 +129,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // Intercept D-pad/back before WebView or its fullscreen custom view can consume them.
+        // 系统控制层优先接管方向键/返回键；网页和官网全屏视图只负责画面，不决定应用切台。
         if (event.action == KeyEvent.ACTION_DOWN) {
             // Ignore BACK key repeats: a long press must not count as two presses to exit.
             if (event.keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount > 0) return true
