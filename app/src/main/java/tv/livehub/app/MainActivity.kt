@@ -50,7 +50,7 @@ private val Panel = Color(0xFF111A28)
 private val Accent = Color(0xFF65A9FF)
 private val SecondaryText = Color(0xFFAAB7C9)
 // 首页版本标识：装新包后一眼确认拿到的是新版，避免误用旧缓存包。
-private const val APP_VERSION_LABEL = "v0.3.0-alpha.38"
+private const val APP_VERSION_LABEL = "v0.3.0-alpha.39"
 
 /** Android 窗口级透明控制层：只接管遥控器，不覆盖网页画面或拦截播放器触摸。 */
 private class LiveControlLayer {
@@ -133,14 +133,26 @@ class MainActivity : ComponentActivity() {
         if (event.action == KeyEvent.ACTION_DOWN) {
             // Ignore BACK key repeats: a long press must not count as two presses to exit.
             if (event.keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount > 0) return true
-            val handled = remoteController.dispatch(event.keyCode)
-            remoteController.diagText = "按键=${keyName(event.keyCode)} 已处理=$handled"
+            // 部分电视盒子把实体遥控器上下键上报为 KEYCODE_PAGE_UP(92) /
+            // KEYCODE_PAGE_DOWN(93)。在 Activity 入口统一归一化，避免页面各自漏处理。
+            val routedKeyCode = normalizeRemoteKey(event.keyCode)
+            val handled = remoteController.dispatch(routedKeyCode)
+            remoteController.diagText =
+                "原始键码=${event.keyCode}(${keyName(event.keyCode)}) 统一=${keyName(routedKeyCode)} 已处理=$handled"
             if (handled) return true
         }
         return super.dispatchKeyEvent(event)
     }
 
+    private fun normalizeRemoteKey(code: Int): Int = when (code) {
+        KeyEvent.KEYCODE_PAGE_UP -> KeyEvent.KEYCODE_DPAD_UP
+        KeyEvent.KEYCODE_PAGE_DOWN -> KeyEvent.KEYCODE_DPAD_DOWN
+        else -> code
+    }
+
     private fun keyName(code: Int): String = when (code) {
+        KeyEvent.KEYCODE_PAGE_UP -> "PageUp/92"
+        KeyEvent.KEYCODE_PAGE_DOWN -> "PageDown/93"
         KeyEvent.KEYCODE_DPAD_UP -> "上"
         KeyEvent.KEYCODE_DPAD_DOWN -> "下"
         KeyEvent.KEYCODE_DPAD_LEFT -> "左"
@@ -289,12 +301,11 @@ private fun TvLiveScreen(
                 val next = if (pos < 0) 0 else (pos + delta + indices.size) % indices.size
                 drawerFocusedIndex = indices[next]
             }
-            else -> Unit // EPG column is informational until an official guide is available.
         }
     }
 
     fun moveDrawerColumn(delta: Int) {
-        drawerColumnIndex = (drawerColumnIndex + delta).coerceIn(0, 2)
+        drawerColumnIndex = (drawerColumnIndex + delta).coerceIn(0, 1)
     }
 
     val context = LocalContext.current
@@ -542,9 +553,8 @@ private fun TvLiveScreen(
         }
 
         if (drawerOpen) {
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color(0x99000000)).zIndex(5f)
-            ) {
+            // 频道栏只占左侧 38%，右侧官网直播画面保持原样可见、继续播放。
+            Box(modifier = Modifier.fillMaxSize().zIndex(5f)) {
                 ChannelDrawer(
                     channels = channels,
                     categories = drawerCategories,
@@ -557,7 +567,11 @@ private fun TvLiveScreen(
                         drawerFocusedIndex = drawerCategories.getOrNull(index)?.indices?.firstOrNull() ?: selectedIndex
                     },
                     onMoveFocus = { drawerFocusedIndex = it },
-                    modifier = Modifier.fillMaxSize().padding(28.dp).background(Panel, RoundedCornerShape(18.dp))
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(0.38f)
+                        .align(Alignment.CenterStart)
+                        .background(Panel)
                 )
             }
         }
@@ -1013,55 +1027,81 @@ private fun ChannelDrawer(
     modifier: Modifier = Modifier
 ) {
     val currentCategory = categories.getOrNull(categoryIndex)
-    val currentChannel = channels.getOrNull(focusedIndex) ?: channels.getOrNull(selectedIndex)
-    Column(
-        modifier = modifier.padding(horizontal = 22.dp, vertical = 18.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("频道列表", color = Color.White, fontSize = 25.sp)
-            Spacer(Modifier.width(18.dp))
-            Text("←/→ 切换栏位    ↑/↓ 移动    OK 选择频道    返回关闭", color = SecondaryText, fontSize = 13.sp)
+    val categoryListState = rememberLazyListState()
+    val channelListState = rememberLazyListState()
+    val focusedChannelPosition = currentCategory?.indices?.indexOf(focusedIndex) ?: -1
+
+    LaunchedEffect(categoryIndex) {
+        if (categoryIndex in categories.indices) {
+            categoryListState.animateScrollToItem(categoryIndex)
         }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // 1. 分类栏
+    }
+    LaunchedEffect(categoryIndex, focusedChannelPosition) {
+        if (focusedChannelPosition >= 0) {
+            channelListState.animateScrollToItem(focusedChannelPosition)
+        }
+    }
+
+    Column(modifier = modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
+        Text("频道列表", color = Color.White, fontSize = 21.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("←/→ 切换分类与频道  ·  ↑/↓ 移动  ·  确定选择  ·  返回关闭",
+            color = SecondaryText, fontSize = 11.sp, maxLines = 2)
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.weight(1f).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // 左列：央视、卫视及各省分类。
             Column(
                 Modifier.weight(0.82f).fillMaxHeight()
-                    .background(Color(0xFF0C1725), RoundedCornerShape(12.dp)).padding(12.dp)
+                    .background(Color(0xFF0C1725), RoundedCornerShape(9.dp))
+                    .padding(7.dp)
             ) {
-                Text("频道分类", color = Color(0xFFD8E6F8), fontSize = 16.sp)
-                Spacer(Modifier.height(10.dp))
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("分类", color = Color(0xFFD8E6F8), fontSize = 13.sp)
+                Spacer(Modifier.height(7.dp))
+                LazyColumn(
+                    state = categoryListState,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
                     itemsIndexed(categories, key = { _, item -> item.name }) { index, item ->
                         val active = index == categoryIndex
                         Surface(
                             color = if (active) Color(0xFF214D78) else Color.Transparent,
                             border = if (columnIndex == 0 && active) BorderStroke(2.dp, Accent) else null,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth().height(48.dp).clickable { onCategoryChange(index) }
+                            shape = RoundedCornerShape(7.dp),
+                            modifier = Modifier.fillMaxWidth().height(42.dp)
+                                .clickable { onCategoryChange(index) }
                         ) {
-                            Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(item.name, color = if (active) Color.White else SecondaryText, fontSize = 16.sp)
+                            Row(
+                                Modifier.fillMaxSize().padding(horizontal = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(item.name, color = if (active) Color.White else SecondaryText,
+                                    fontSize = 13.sp, maxLines = 1)
                                 Spacer(Modifier.weight(1f))
-                                Text(item.indices.size.toString(), color = SecondaryText, fontSize = 13.sp)
+                                Text(item.indices.size.toString(), color = SecondaryText, fontSize = 10.sp)
                             }
                         }
                     }
                 }
             }
 
-            // 2. 频道栏
+            // 右列：只显示当前分类频道，当前播放台和遥控器焦点分别标识。
             Column(
-                Modifier.weight(1.28f).fillMaxHeight()
-                    .background(Color(0xFF0C1725), RoundedCornerShape(12.dp)).padding(12.dp)
+                Modifier.weight(1.18f).fillMaxHeight()
+                    .background(Color(0xFF0C1725), RoundedCornerShape(9.dp))
+                    .padding(7.dp)
             ) {
-                Text(
-                    currentCategory?.let { "${it.name} · 频道" } ?: "频道",
-                    color = Color(0xFFD8E6F8), fontSize = 16.sp
-                )
-                Spacer(Modifier.height(10.dp))
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    itemsIndexed(currentCategory?.indices.orEmpty(), key = { _, index -> channels[index].id }) { _, index ->
+                Text(currentCategory?.name?.let { "$it · 频道" } ?: "频道",
+                    color = Color(0xFFD8E6F8), fontSize = 13.sp, maxLines = 1)
+                Spacer(Modifier.height(7.dp))
+                LazyColumn(
+                    state = channelListState,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    itemsIndexed(currentCategory?.indices.orEmpty(),
+                        key = { _, index -> channels[index].id }) { _, index ->
                         val channel = channels[index]
                         val focused = focusedIndex == index
                         Surface(
@@ -1071,53 +1111,30 @@ private fun ChannelDrawer(
                                 else -> Color.Transparent
                             },
                             border = if (columnIndex == 1 && focused) BorderStroke(2.dp, Accent) else null,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth().height(54.dp).clickable { onMoveFocus(index) }
+                            shape = RoundedCornerShape(7.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                                .clickable { onMoveFocus(index) }
                         ) {
                             Row(
-                                Modifier.fillMaxSize().padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(channel.name, color = Color.White, fontSize = 16.sp)
-                                    Text(
-                                        when {
-                                            channel.needLogin -> "官方网页 · 可能需要登录"
-                                            channel.playMode == "webpage" -> "官方网站网页"
-                                            else -> "官方频道页面"
-                                        },
-                                        color = SecondaryText, fontSize = 11.sp
-                                    )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(channel.name, color = Color.White, fontSize = 13.sp,
+                                        maxLines = 1)
+                                    if (selectedIndex == index) {
+                                        Text("正在播放", color = Color(0xFF9CC7FF), fontSize = 9.sp)
+                                    }
                                 }
-                                if (selectedIndex == index) Text("正在播放", color = Color(0xFF9CC7FF), fontSize = 11.sp)
+                                if (focused && columnIndex == 1) {
+                                    Text("›", color = Accent, fontSize = 20.sp)
+                                }
                             }
                         }
                     }
                 }
             }
-
-            // 3. 官方节目单栏。没有真实 EPG 数据时明确显示缺省状态，不编造节目。
-            Column(
-                Modifier.weight(1.12f).fillMaxHeight()
-                    .background(Color(0xFF0C1725), RoundedCornerShape(12.dp))
-                    .then(if (columnIndex == 2) Modifier.border(2.dp, Accent, RoundedCornerShape(12.dp)) else Modifier)
-                    .padding(16.dp)
-            ) {
-                Text("节目单", color = Color(0xFFD8E6F8), fontSize = 16.sp)
-                Spacer(Modifier.height(14.dp))
-                Text(currentChannel?.name ?: "未选择频道", color = Color.White, fontSize = 20.sp)
-                Spacer(Modifier.height(10.dp))
-                Text("暂无可核验的官方节目单", color = Color(0xFFFFD28A), fontSize = 15.sp)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "只有电视台官方页面提供节目单时，才会在这里显示当前节目和下一节目。",
-                    color = SecondaryText, fontSize = 12.sp
-                )
-            }
         }
-        Spacer(Modifier.height(12.dp))
-        Text("打开列表时默认定位正在播放的频道；选中频道后按确定切换。", color = SecondaryText, fontSize = 12.sp)
     }
 }
 
