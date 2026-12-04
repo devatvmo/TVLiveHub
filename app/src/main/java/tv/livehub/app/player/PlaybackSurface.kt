@@ -424,7 +424,8 @@ private fun ConfigDrivenWebViewSurface(
                         }
                         val nameLiteral = JSONObject.quote(channel.name)
                         val idLiteral = JSONObject.quote(switchId)
-                        val switchMethod = if (channel.namespace == "NMLive") "switchToRetry" else "switchTo"
+                        // 央视频卫视列表同样由 Vue 异步重绘；与内蒙古一样必须轮询等待目标频道 DOM 就绪。
+                        val switchMethod = if (channel.namespace == "NMLive" || channel.namespace == "TVLive") "switchToRetry" else "switchTo"
                         view.evaluateJavascript(
                             "try{${channel.namespace}.setMode('tv');" +
                                 "${channel.namespace}.$switchMethod({name:$nameLiteral,displayName:$nameLiteral,id:$idLiteral},function(r){window.__TVLiveLastSwitchResult=r;});}catch(e){window.__TVLiveLastSwitchResult={ok:false,err:String(e)};}",
