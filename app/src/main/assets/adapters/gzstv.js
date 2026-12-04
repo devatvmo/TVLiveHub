@@ -85,6 +85,13 @@
             'padding-top:0!important;max-width:none!important;max-height:none!important;' +
             'background:#000!important;}' +
           'body.tvlive-tv-mode video{object-fit:contain!important;}' +
+          // 贵州部分频道的视频实际画幅与外层播放器尺寸不一致；视频层独立铺满视口，消除上下残留黑边
+          'body.tvlive-tv-mode #vPlayer.video-js,body.tvlive-tv-mode video#vPlayer,' +
+            'body.tvlive-tv-mode .video-js video,body.tvlive-tv-mode video.vjs-tech{' +
+            'position:absolute!important;inset:0!important;top:0!important;left:0!important;' +
+            'width:100vw!important;height:100vh!important;min-width:100vw!important;' +
+            'min-height:100vh!important;max-width:none!important;max-height:none!important;' +
+            'object-fit:cover!important;object-position:center center!important;}' +
           'body.tvlive-tv-mode .vjs-big-play-button{display:none!important;}';
         (document.head || document.documentElement).appendChild(st);
       }
