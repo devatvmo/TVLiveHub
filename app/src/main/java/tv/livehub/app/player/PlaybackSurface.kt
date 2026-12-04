@@ -424,9 +424,10 @@ private fun ConfigDrivenWebViewSurface(
                         }
                         val nameLiteral = JSONObject.quote(channel.name)
                         val idLiteral = JSONObject.quote(switchId)
+                        val switchMethod = if (channel.namespace == "NMLive") "switchToRetry" else "switchTo"
                         view.evaluateJavascript(
                             "try{${channel.namespace}.setMode('tv');" +
-                                "${channel.namespace}.switchTo({name:$nameLiteral,displayName:$nameLiteral,id:$idLiteral},function(){});}catch(e){}",
+                                "${channel.namespace}.$switchMethod({name:$nameLiteral,displayName:$nameLiteral,id:$idLiteral},function(r){window.__TVLiveLastSwitchResult=r;});}catch(e){window.__TVLiveLastSwitchResult={ok:false,err:String(e)};}",
                             null
                         )
                         view.evaluateJavascript(FIRST_FRAME_PROBE, null)
