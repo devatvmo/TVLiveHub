@@ -58,10 +58,36 @@
         var st = document.createElement('style');
         st.id = '__tvlive_style__';
         st.textContent =
-          'body.tvlive-tv-mode{overflow:hidden;background:#000;}' +
-          'body.tvlive-tv-mode #dplayer{background:#000;}' +
+          // 新疆各频道共用 DPlayer。将播放器本体固定到 WebView 视口，避免仍受网页两栏布局限制。
+          'html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;' +
+            'overflow:hidden!important;background:#000!important;}' +
+          'body.tvlive-tv-mode #dplayer{' +
+            'position:fixed!important;inset:0!important;top:0!important;left:0!important;' +
+            'right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;' +
+            'min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;' +
+            'margin:0!important;padding:0!important;box-sizing:border-box!important;' +
+            'overflow:hidden!important;background:#000!important;z-index:2147483647!important;}' +
+          'body.tvlive-tv-mode #dplayer .dplayer-video-wrap{' +
+            'position:absolute!important;inset:0!important;top:0!important;left:0!important;' +
+            'right:0!important;bottom:0!important;width:100%!important;height:100%!important;' +
+            'margin:0!important;padding:0!important;background:#000!important;}' +
+          'body.tvlive-tv-mode #dplayer video,body.tvlive-tv-mode #dplayer .dplayer-video{' +
+            'position:absolute!important;inset:0!important;top:0!important;left:0!important;' +
+            'width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;' +
+            'object-fit:contain!important;background:#000!important;}' +
           'body.tvlive-tv-mode .dplayer-bezel-icon{display:none!important;}';
         (document.head || document.documentElement).appendChild(st);
+      }
+      // DPlayer 在切台时会销毁并重建 video；每次重扫都重新钉住播放器尺寸。
+      var player = $('#dplayer');
+      if (player) {
+        player.style.setProperty('position', 'fixed', 'important');
+        player.style.setProperty('inset', '0', 'important');
+        player.style.setProperty('width', '100vw', 'important');
+        player.style.setProperty('height', '100vh', 'important');
+        player.style.setProperty('max-width', 'none', 'important');
+        player.style.setProperty('max-height', 'none', 'important');
+        player.style.setProperty('z-index', '2147483647', 'important');
       }
     } catch (e) { state.lastError = String(e); }
     return true;
