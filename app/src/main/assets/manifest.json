@@ -453,7 +453,7 @@
       "id": "btime",
       "name": "北京时间",
       "playMode": "in-page-switch",
-      "homeUrl": "https://www.btime.com/",
+      "homeUrl": "https://www.btime.com/btv",
       "matchHosts": [
         "btime.com"
       ],
@@ -507,7 +507,8 @@
       "options": {
         "muteOnSwitch": true,
         "waitMs": 1200
-      }
+      },
+      "_comment_homeUrl": "使用北京时间官方电视栏目页 /btv；btime.js 的频道识别与切台逻辑依赖该页面的 .module_live / liveVideo_box 结构，不应从网站根首页启动。"
     },
     {
       "id": "nmtv",
