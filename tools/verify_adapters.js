@@ -929,7 +929,7 @@ function run() {
   // 统一透明控制层回归：按键在 Activity 窗口层先处理，网页播放器仍保留触摸/全屏能力。
   const dispatchStart = mainActivityForKeyCheck.indexOf('override fun dispatchKeyEvent(event: KeyEvent)');
   const dispatchSuper = mainActivityForKeyCheck.indexOf('return super.dispatchKeyEvent(event)', dispatchStart);
-  const dispatchControl = mainActivityForKeyCheck.indexOf('remoteController.dispatch(event.keyCode)', dispatchStart);
+  const dispatchControl = mainActivityForKeyCheck.indexOf('remoteController.dispatch(routedKeyCode)', dispatchStart);
   if (dispatchStart >= 0 && dispatchControl > dispatchStart && dispatchSuper > dispatchControl &&
       mainActivityForKeyCheck.includes('private class LiveControlLayer')) {
     pass++; console.log('✓ Android 窗口级透明控制层先接管遥控器，未创建遮挡网页的透明 View');
