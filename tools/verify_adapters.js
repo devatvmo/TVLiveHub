@@ -860,6 +860,34 @@ function run() {
     fail++; console.log('✗ 网页全屏层未配置窗口级挂载');
   }
 
+  // 统一透明控制层回归：按键在 Activity 窗口层先处理，网页播放器仍保留触摸/全屏能力。
+  const dispatchStart = mainActivityForKeyCheck.indexOf('override fun dispatchKeyEvent(event: KeyEvent)');
+  const dispatchSuper = mainActivityForKeyCheck.indexOf('return super.dispatchKeyEvent(event)', dispatchStart);
+  const dispatchControl = mainActivityForKeyCheck.indexOf('remoteController.dispatch(event.keyCode)', dispatchStart);
+  if (dispatchStart >= 0 && dispatchControl > dispatchStart && dispatchSuper > dispatchControl &&
+      mainActivityForKeyCheck.includes('private class LiveControlLayer')) {
+    pass++; console.log('✓ Android 窗口级透明控制层先接管遥控器，未创建遮挡网页的透明 View');
+  } else {
+    fail++; console.log('✗ Android 窗口级统一控制层接管顺序或类定义异常');
+  }
+  if (playbackSource.includes('isFocusable = false') &&
+      playbackSource.includes('isFocusableInTouchMode = false') &&
+      playbackSource.includes('root.addView(fullscreenLayer') &&
+      playbackSource.includes('onShowCustomView') &&
+      playbackSource.includes('onHideCustomView')) {
+    pass++; console.log('✓ 官网播放器保持原生交互，网页全屏由 WebChromeClient 与窗口层协同');
+  } else {
+    fail++; console.log('✗ 官网原生播放器/全屏协同条件不完整');
+  }
+  const nmtvPlatform = JSON.parse(fs.readFileSync(MANIFEST, 'utf8')).platforms.find(p => p.id === 'nmtv');
+  if (nmtvPlatform && nmtvPlatform.playMode === 'in-page-switch' &&
+      nmtvPlatform.adapter === 'adapters/nmtv.js' &&
+      nmtvPlatform.homeUrl === 'https://www.nmtv.cn/liveTv') {
+    pass++; console.log('✓ 内蒙古试点继续使用官网 Video.js 播放器及原站频道页，不切换到 Media3');
+  } else {
+    fail++; console.log('✗ 内蒙古试点未保留官网原生播放器入口');
+  }
+
   // 启动流程回归：当前测试版本直接进入直播页，返回键不再导航回首页。
   if (mainActivityForKeyCheck.includes('else -> exitConfirmOpen = true') &&
       mainActivityForKeyCheck.includes('BackHandler(onBack = handleBack)') &&
