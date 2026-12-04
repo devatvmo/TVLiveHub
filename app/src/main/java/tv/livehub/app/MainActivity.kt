@@ -50,7 +50,7 @@ private val Panel = Color(0xFF111A28)
 private val Accent = Color(0xFF65A9FF)
 private val SecondaryText = Color(0xFFAAB7C9)
 // 首页版本标识：装新包后一眼确认拿到的是新版，避免误用旧缓存包。
-private const val APP_VERSION_LABEL = "v0.3.0-alpha.39"
+private const val APP_VERSION_LABEL = "v0.3.0-alpha.44"
 
 /** Android 窗口级透明控制层：只接管遥控器，不覆盖网页画面或拦截播放器触摸。 */
 private class LiveControlLayer {
